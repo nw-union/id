@@ -144,7 +144,7 @@ describe("issueInvite", () => {
 
     // Assert:
     expect(unwrap(actual)).toEqual({
-      token: "ABCD-EFGH-JKMN-PQRS",
+      token: TOKEN,
       days: 7,
     });
     expect(inserted).toHaveLength(1);
@@ -240,7 +240,7 @@ describe("checkInvite", () => {
     // Assert:
     expect(unwrapErr(actual)).toMatchObject({
       type: "ValidationError",
-      details: ["token: 招待コードが正しくないか、期限切れです"],
+      details: ["token: 招待リンクが正しくないか、期限切れです"],
     });
   });
 });
@@ -396,7 +396,7 @@ describe("ensureUsable", () => {
 
     // Assert:
     expect(unwrapErr(actual).details).toEqual([
-      "token: 招待コードが正しくないか、期限切れです",
+      "token: 招待リンクが正しくないか、期限切れです",
     ]);
   });
 });
@@ -431,7 +431,7 @@ describe("validateToken", () => {
 
     // Assert:
     expect(unwrapErr(actual).details).toEqual([
-      "token: 招待コードが正しくないか、期限切れです",
+      "token: 招待リンクが正しくないか、期限切れです",
     ]);
   });
 });

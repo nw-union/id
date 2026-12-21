@@ -8,7 +8,6 @@ describe("newMemberUsecase", () => {
       {} as never,
       {} as never,
       {} as never,
-      null,
       {} as never,
       {} as never,
     );
@@ -32,8 +31,6 @@ describe("newMemberUsecase", () => {
         // Commands: 外部のアプリ・自社のサービス
         "revokeConnectedApp",
         "revokeSessionGrants",
-        // Commands: soko からの移行
-        "redeemMigrationCode",
         // Queries
         "listInvites",
         "getProfile",

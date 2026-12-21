@@ -17,7 +17,6 @@ import {
   INVITE_COOKIE,
   readInviteCookie,
 } from "./server/http/invite-cookie.ts";
-import { sokoMigration } from "./server/http/migration-plugin.ts";
 import { absoluteImage } from "./server/oauth/picture.ts";
 import { isAllowedRedirectUri } from "./server/oauth/redirect.ts";
 import {
@@ -90,7 +89,7 @@ export default defineAuth(({ defaults }) => {
 
   return {
     ...defaults,
-    // ログインはパスキーだけ。メール + パスワードは、招待コードでの登録時にユーザーを作るためだけに使う
+    // ログインはパスキーだけ。メール + パスワードは、招待リンクでの登録時にユーザーを作るためだけに使う
     // （パスワードはブラウザが捨てるランダムな値で、誰も知らない）
     emailAndPassword: { enabled: true },
     // 登録（sign-up）以外のメール + パスワードの機能は使わないので、エンドポイントごと閉じる
@@ -259,7 +258,7 @@ export default defineAuth(({ defaults }) => {
     },
     plugins: [
       ...(defaults.plugins ?? []),
-      // 登録後（ユーザー作成・ログインした後）に、パスキーを追加する。rpID は net のホスト名（soko のパスキーとは別。移行は 6.1）
+      // 登録後（ユーザー作成・ログインした後）に、パスキーを追加する。rpID は net のホスト名（soko のパスキーとは別）
       // パスキーがログインの唯一の手段なので、端末の本人確認（生体認証・PIN。UV）を必須にする。
       // required にすると、登録とログインの両方でサーバーが UV のフラグを確かめる（端末を持っているだけでは通らない）。
       // 発見可能なクレデンシャル（residentKey）も必須にし、ユーザー名を入れずにログインできるものだけを作る
@@ -271,8 +270,6 @@ export default defineAuth(({ defaults }) => {
           userVerification: "required",
         },
       }),
-      // soko からの移行（移行コードでセッションを作る）
-      sokoMigration(),
       // ID トークンとアクセストークン（JWT）の署名。鍵は DB（jwks）に暗号化して保存される（暗号化は外さない）
       jwt({
         jwt: { issuer: oauthIssuer(origin) },

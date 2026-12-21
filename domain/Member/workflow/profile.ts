@@ -35,7 +35,7 @@ import {
   type UserName,
 } from "../vo.ts";
 
-// 登録時のメールアドレスは, ブラウザ (pages/login.svelte) が作る使い捨ての <UUID>@nwu.invalid だけ
+// 登録時のメールアドレスは, ブラウザ (pages/welcome.svelte) が作る使い捨ての <UUID>@nwu.invalid だけ
 const SIGNUP_EMAIL =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@nwu\.invalid$/;
 

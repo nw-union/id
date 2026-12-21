@@ -20,7 +20,7 @@ type IssueInvite = (
 
 export type IssueInviteCmd = { userId: string };
 export type IssueInviteEvt = {
-  // 画面に出す形 (XXXX-XXXX-XXXX-XXXX)
+  // 招待リンク (rule.ts の inviteUrl) に入れるトークン (大文字・ハイフンなし)
   token: string;
   // 有効日数
   days: number;
@@ -220,24 +220,6 @@ type RevokeSessionGrants = (
 export type RevokeSessionGrantsCmd = { sessionId: string };
 
 // ----------------------------------------------------------------------------
-// Commands: soko からの移行 (workflow/migration.ts)
-// ----------------------------------------------------------------------------
-/**
- * RedeemMigrationCode soko からの移行コードを使う
- *
- * soko が出した 1 回だけ使える移行コードを, soko に確かめてもらい, 移る人のユーザー ID を返す
- * (docs/design/split-from-soko.md の 6.1). Web 層は, この人のセッションを作ってパスキーを作り直してもらう.
- * 使えないコード (形式違い・存在しない・使用済み・期限切れ) は, 理由を教えずに ValidationError.
- * 移行の設定 (soko の URL) がなければ NotFoundError
- */
-type RedeemMigrationCode = (
-  cmd: RedeemMigrationCodeCmd,
-) => ResultAsync<RedeemMigrationCodeEvt, AppError>;
-
-export type RedeemMigrationCodeCmd = { code: unknown };
-export type RedeemMigrationCodeEvt = { userId: string };
-
-// ----------------------------------------------------------------------------
 // Queries
 // ----------------------------------------------------------------------------
 /**
@@ -334,9 +316,6 @@ export interface MemberUsecase {
   // Commands: 外部のアプリ・自社のサービス
   revokeConnectedApp: RevokeConnectedApp;
   revokeSessionGrants: RevokeSessionGrants;
-
-  // Commands: soko からの移行
-  redeemMigrationCode: RedeemMigrationCode;
 
   // Queries
   listInvites: ListInvites;

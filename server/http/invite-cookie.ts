@@ -1,4 +1,4 @@
-// 招待トークンを入れる短命の Cookie。/api/invite/start で入れ、sign-up でユーザーを作るときに auth.ts が読んで消す
+// 招待トークンを入れる短命の Cookie。/api/invite/start で入れ（/welcome の招待リンクの画面から呼ぶ）、sign-up でユーザーを作るときに auth.ts が読んで消す
 export const INVITE_COOKIE = "nwu_invite";
 export const INVITE_COOKIE_MAX_AGE = 15 * 60;
 

@@ -14,7 +14,6 @@ import type {
 import type {
   AvatarKey,
   InviteId,
-  MigrationCode,
   OAuthClientId,
   SessionId,
   TokenHash,
@@ -105,18 +104,6 @@ export interface AvatarStoragePort {
   deleteAvatar(key: AvatarKey): ResultAsync<void, AppError>;
   // 保存されている画像. なければ null
   getAvatar(key: AvatarKey): ResultAsync<AvatarFile | null, AppError>;
-}
-
-// ----------------------------------------------------------------------------
-// soko からの移行
-// ----------------------------------------------------------------------------
-/**
- * 移行元 (soko) に移行コードを確かめてもらう
- */
-export interface MigrationSourcePort {
-  // コードを使用済みにして, 移る人のユーザー ID を返す. 使えないコードなら null (理由は分からない).
-  // soko に届かないときや, 想定外の応答は ExternalError
-  redeem(code: MigrationCode): ResultAsync<UserId | null, AppError>;
 }
 
 // ----------------------------------------------------------------------------

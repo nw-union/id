@@ -52,72 +52,69 @@ const finish = (ok: boolean) => {
 </dialog>
 
 <style>
+  /* トップ（pages/index.svelte）の ACCOUNT のポップアップの上に出す。見た目はトップのドット絵に合わせる */
   .confirm {
     box-sizing: border-box;
     width: min(100vw - 2.5rem, 20rem);
-    padding: 1.25rem 1.25rem 1rem;
-    border: 1px solid rgb(255 255 255 / 0.18);
-    border-radius: 1.25rem;
-    background: #2a2a2e;
-    color: #fff;
-    box-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
+    padding: 18px 18px 16px;
+    border: 3px solid #d8d2c8;
+    background: #1a1a1e;
+    color: #d8d2c8;
+    box-shadow: 5px 5px 0 #000;
+    font: 13px/1.8 "DotGothic16", ui-monospace, monospace;
     text-align: center;
   }
 
   .confirm::backdrop {
-    background: rgb(20 20 28 / 0.55);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgb(0 0 0 / 0.55);
   }
 
   h2 {
-    margin: 0 0 0.5rem;
-    font: 600 1.05rem/1.35 system-ui, sans-serif;
+    margin: 0 0 8px;
+    font-size: 15px;
+    line-height: 1.5;
   }
 
   p {
-    margin: 0 0 1.1rem;
-    font: 400 0.9rem/1.5 system-ui, sans-serif;
-    color: rgb(255 255 255 / 0.85);
+    margin: 0 0 16px;
+    font-size: 12px;
   }
 
   .actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.6rem;
+    gap: 10px;
   }
 
   button {
-    min-height: 44px;
-    padding: 0 1rem;
-    border: 0;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.14);
-    color: #fff;
-    font: 600 0.95rem/1.2 system-ui, sans-serif;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 2px solid #d8d2c8;
+    background: #1a1a1e;
+    color: #d8d2c8;
+    box-shadow: 2px 2px 0 #000;
+    font: inherit;
     cursor: pointer;
   }
 
+  button:hover {
+    background: #d8d2c8;
+    color: #1a1a1e;
+  }
+
   button:active {
-    background: rgb(255 255 255 / 0.24);
+    transform: translate(2px, 2px);
+    box-shadow: none;
   }
 
   /* 削除など、取り消せない操作は赤 */
   .destructive {
-    color: #ff8a8a;
+    color: #ff9a9a;
+    border-color: #ff9a9a;
   }
 
-  @media (prefers-reduced-transparency: reduce) {
-    .confirm::backdrop {
-      background: rgb(20 20 28 / 0.88);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
-  }
-
-  @media (prefers-contrast: more) {
-    p {
-      color: #fff;
-    }
+  .destructive:hover {
+    background: #ff9a9a;
+    color: #1a1a1e;
   }
 </style>

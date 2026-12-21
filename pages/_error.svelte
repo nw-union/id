@@ -16,7 +16,7 @@
   </p>
   <div class="actions">
     <button type="button" class="btn primary" onclick={() => router.refresh()}>もう一度読み込む</button>
-    <a class="btn" href="/account">アカウントへ戻る</a>
+    <a class="btn" href="/">トップへ戻る</a>
   </div>
 </section>
 

@@ -1,4 +1,4 @@
-// WorkFlow の Result を better-auth のエラーにする（auth.ts と、better-auth のプラグイン（server/http/migration-plugin.ts）で使う）。
+// WorkFlow の Result を better-auth のエラーにする（auth.ts で使う）。
 // auth.ts から読み込まれるので、相対 import には .ts を付けること
 import { match, P } from "@nw-union/nw-utils/lib/match";
 import type { ResultAsync } from "@nw-union/nw-utils/lib/rslt";
@@ -8,7 +8,7 @@ import { log } from "../log/log.ts";
 import { logAppError } from "../log/logger.ts";
 
 // 入力の誤り・権限の不足・見つからないものは、理由をそのまま返す。内部のエラーはログにだけ残す
-export const toAPIError = (e: AppError) =>
+const toAPIError = (e: AppError) =>
   match(e)
     .with(
       { type: "ValidationError" },

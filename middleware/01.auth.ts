@@ -1,5 +1,4 @@
 import { match } from "@nw-union/nw-utils/lib/match";
-import { endTime, startTime } from "hono/timing";
 import { defineMiddleware } from "void";
 import { getUser } from "void/auth";
 import { env } from "void/env";
@@ -51,8 +50,6 @@ export default defineMiddleware(async (c, next) => {
     path === "/" ||
     path === "/login" ||
     path === "/welcome" ||
-    // soko からの移行（移行コードでログインする前の画面）
-    path === "/migrate" ||
     // 外部のアプリ（MCP のクライアント）への許可の画面。未ログインならページの loader が /login へ送る
     path === "/oauth/consent" ||
     path.startsWith("/api/") ||
@@ -66,11 +63,9 @@ export default defineMiddleware(async (c, next) => {
     // パスキーがログインの唯一の手段。まだ作っていない（登録の途中の）人は、作るまで /welcome から出さない。
     // 一度確かめたら Cookie に覚えておき、次からは DB に聞かない
     if (!(await readPasskeyCookie(c, env.BETTER_AUTH_SECRET, user.id))) {
-      startTime(c, "passkey");
       const { hasPasskey } = await valueOrThrow(
         container().memberUsecase.hasPasskey({ userId: user.id }),
       );
-      endTime(c, "passkey");
       if (!hasPasskey) return c.redirect("/welcome");
       await next();
       // 応答ができてから付ける（ページの描画で作り直される応答にも残るように）

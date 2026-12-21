@@ -164,20 +164,6 @@ export const newOAuthClientId = newVo(
 export type OAuthClientId = InferVo<typeof newOAuthClientId>;
 
 /**
- * MigrationCode soko が出した移行コード (1 回だけ使える. URL に載せるので base64url の文字だけ)
- */
-export const newMigrationCode = newVo(
-  "MigrationCode",
-  v.chain(
-    v.string,
-    v.minLength(16),
-    v.maxLength(128),
-    v.regex(/^[A-Za-z0-9_-]+$/),
-  ),
-);
-export type MigrationCode = InferVo<typeof newMigrationCode>;
-
-/**
  * SessionId net のセッションの ID (better-auth の session.id)
  */
 export const newSessionId = newVo(

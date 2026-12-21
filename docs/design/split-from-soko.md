@@ -1,7 +1,8 @@
 # net 設計書: soko からメンバー管理と認証を切り出す
 
 - 状態: 案（レビュー待ち）
-- 作成: 2026-12-04 / 更新: 2026-12-08（net の画面をパスキーと同意に要るものだけにし、プロフィール・招待・接続中のアプリは soko の画面から net の API で扱う形に変えた）
+- 作成: 2026-12-04 / 更新: 2026-12-08（net の画面をパスキーと同意に要るものだけにし、プロフィール・招待・接続中のアプリは soko の画面から net の API で扱う形に変えた）/ 2026-12-22（net のトップに ACCOUNT のポップアップを置き、プロフィールの編集と招待リンクの発行も net でできるようにした。招待はリンクを開くだけで登録できる形にした。移行の仕組みはいったんなくした）
+- 今の作りは [README](../../README.md) が正。この文書は切り出しの設計と、決めたことの記録
 - 対象: `net`（新規）・`soko`（Void / Cloudflare Workers / better-auth 1.7.27 / D1 / R2）
 
 ## 0. 結論
@@ -9,7 +10,7 @@
 **net を NWU の ID 基盤（OpenID Connect のプロバイダー + OAuth 2.1 の認可サーバー）にし、soko はそれを使う「ログインさせてもらう側（RP）」と「MCP のリソースサーバー」だけになる。soko からは better-auth（と Void の認証）をなくす。**
 
 - net（`https://net.nw-union.net`）が持つもの: ユーザー・パスキー・セッション・招待・プロフィール（名前・イメージカラー・アイコン）・退会・外部アプリ（MCP クライアント）の許可と同意画面・トークンの発行
-- **net の画面は、net のページでしかできないものだけにする**: ログイン・登録（招待コード）・最初のパスキー作成・パスキーの追加と削除・退会・外部アプリの同意・soko からの移行。プロフィールの編集・招待コードの発行・接続中のアプリは **soko の画面**から net の API（アカウントの API）で扱う（4.6・7.5）
+- **net の画面**: ログイン・登録（招待リンク）・外部アプリの同意と、トップの ACCOUNT のポップアップ（プロフィールの編集・招待リンクの発行・パスキーの追加と削除・退会）。プロフィール・招待・接続中のアプリは、**soko の画面**からも net の API（アカウントの API）で扱える（4.6・7.5）
 - soko が持つもの: 動画（Content）・通知（Notification）・視聴記録・MCP の `/api/mcp`（トークンを**検証するだけ**）・アカウントの画面（net の API を呼ぶだけ。データは持たない）
 - つなぎ方は標準のプロトコルだけにする
   1. **ログイン**: soko → net の OIDC（認可コード + PKCE）。net 側は soko が今 MCP 用に使っている `@better-auth/oauth-provider` をそのまま OIDC プロバイダーとして使う（`openid` スコープ・userinfo・`skip_consent` に対応している）。soko 側は `oauth4webapi` で RP の処理だけを書く。**セッションは D1 の `sessions` に置き、表示に要る値は暗号化した Cookie にも写す**（ふだんは Cookie だけで済み、DB を読むのは更新のときだけ。4.1〜4.3）
@@ -45,7 +46,7 @@
                   ┌──────────────────────── ブラウザ ─────────────────────────┐
                   │  soko の画面                      net の画面                │
                   │  (動画・プロフィール・招待・      (ログイン・登録・パスキー・ │
-                  │   接続中のアプリ)                  退会・同意・移行)         │
+                  │   接続中のアプリ)                  退会・同意)              │
                   └──────┬─────────────────────────────────┬──────────────────┘
                          │ Cookie(soko)                    │ Cookie(net)
                          ▼                                 ▼
@@ -76,7 +77,7 @@ Cookie は各サービスのホストだけのもの（`Domain` 属性を付け�
 
 | いまの soko | 行き先 | 備考 |
 | :-- | :-- | :-- |
-| `domain/Member`（招待: `issueInvite`・`revokeInvite`・`checkInvite`・`claimInvite`・`linkInvitedUser`・`listInvites`） | **net** | そのまま移す。発行・取り消し・一覧の画面は soko（4.6）。招待コードでの登録は net |
+| `domain/Member`（招待: `issueInvite`・`revokeInvite`・`checkInvite`・`claimInvite`・`linkInvitedUser`・`listInvites`） | **net** | そのまま移す。発行・取り消し・一覧の画面は net の ACCOUNT のポップアップと soko（4.6）。招待リンクでの登録は net |
 | `domain/Member`（プロフィール: `validateProfileUpdate`・`validateSignUp`・`changeAvatar`・`removeAvatar`・`getAvatarFile`・`getDisplayUser`・`hasPasskey`） | **net** | soko は表示に要る値（名前・色・アイコンの URL）をセッションの Cookie に持つ（4.2）。編集の画面は soko に置き、net のアカウントの API（4.6）を呼ぶ |
 | `domain/Member`（アカウント: `cleanupDeletedUser`・`checkPasskeyDeletion`・`checkOAuthConsent`） | **net** | `cleanupDeletedUser` は 2 つに割れる。net はアイコン・招待を消し、soko の分（購読・視聴記録）はイベントで soko が消す（5 章） |
 | `domain/Member`（接続中のアプリ: `listConnectedApps`・`revokeConnectedApp`） | **net** | OAuth のトークンを発行するのが net になるため。一覧と取り消しの画面は soko（4.6） |
@@ -226,14 +227,14 @@ flowchart TD
 ```
 
 - **同時に開いたタブの競合**: 更新中の印（`refreshing_until`。10 秒）を 1 文の `UPDATE … WHERE` で取り、取れた 1 本だけが net に聞く。リフレッシュトークンのローテーションで「使い回し」とみなされて全部失効することはない。負けたタブは古い Cookie のまま通し、次にページを開いたときに、勝ったタブが書いた `profile` で Cookie を作り直す（net には聞かない）
-- **プロフィールの変更**は soko の画面で行うので、soko はアカウントの API の応答で、すぐに自分の Cookie と `sessions.profile` を作り直す（4.6）。net の側で変わることはないので、`user.updated` のイベントは要らない
+- **プロフィールの変更**を soko の画面で行ったときは、soko はアカウントの API の応答で、すぐに自分の Cookie と `sessions.profile` を作り直す（4.6）。net の画面で変えたときは、次のリフレッシュで soko に伝わる（最長でアクセストークンの寿命の 1 時間遅れる）。どちらも `user.updated` のイベントは要らない
 - **退会・net でのログアウト**は、net がリフレッシュを断るので、soko でもログアウトになる（`session.revoked` のイベントは要らない）。退会ではユーザーごとリフレッシュトークンが消える。ログアウトでは、net がその人の soko 向けのリフレッシュトークンを取り消すようにする（better-auth の hooks。要検証）。どちらも soko に効くまで最大 5 分遅れる（今の `cookieCache` と同じ）
 - **soko 側でのログアウト**（soko のログアウト・`user.deleted`）は `sessions` の行を消す。Cookie を盗まれていても、次の更新（最大 5 分後）で使えなくなる。net に頼らずに止められる
 - net に届かない（落ちている）ときは、古い Cookie のまま通す（`expires_at` まで）。見るだけのサービスなので、止めるより使える方を取る
 
 ### 4.4 登録（招待）
 
-今の soko の流れ（招待トークン → 短命の Cookie → sign-up 時に `claimInvite` → `/welcome` でパスキー作成）を**そのまま net に移す**。招待コードを入れるのは net のログイン画面（招待リンクは `https://net.nw-union.net/login?invite=…`）。登録が終わったら、net は soko（OIDC の続き）に戻す。招待コードの**発行**は soko の画面から net の API で行う（4.6）。
+今の soko の流れ（招待トークン → 短命の Cookie → sign-up 時に `claimInvite` → `/welcome` でパスキー作成）を**そのまま net に移す**。招待リンクは `https://net.nw-union.net/welcome?invite=…` で、開いて名前を入れ、ボタンを 1 回押すと登録とパスキーの作成まで済む。招待の**発行**は net の ACCOUNT のポップアップか、soko の画面から net の API で行う（4.6）。
 
 ### 4.5 MCP（外部アプリ）
 
@@ -253,7 +254,7 @@ flowchart TD
 
 ### 4.6 soko → net のアカウントの API
 
-プロフィールの編集・招待コードの発行・接続中のアプリの一覧は、ブラウザから見ると soko の画面で行う。データは net にあるので、soko のサーバーが net の API を呼ぶ（BFF。ブラウザから net の API は呼ばない。CORS も要らない）。
+soko の画面でのプロフィールの編集・招待の発行・接続中のアプリの一覧は、データが net にあるので、soko のサーバーが net の API を呼ぶ（BFF。ブラウザから別のオリジンの net の API は呼ばない。CORS も要らない）。プロフィール・アイコン・招待の API は、net 自身の ACCOUNT のポップアップも、ログイン中のセッション（同じオリジンからの要求だけ）で呼ぶ。
 
 ```mermaid
 sequenceDiagram
@@ -296,8 +297,8 @@ sequenceDiagram
 | `GET /api/account/connections` | 許可している外部のアプリ | `listConnectedApps` |
 | `DELETE /api/account/connections/{clientId}` | 外部のアプリへの許可を取り消す（204） | `revokeConnectedApp` |
 
-- 招待リンクは net の `/login?invite=<トークン>`。応答の `url` にそのまま入れて返す（soko は net の URL の形を知らなくてよい）
-- パスキーの追加・削除と退会は API にしない。どちらも net のページでパスキーの操作（本人確認）が要るので、soko からは net のアカウントの画面（`https://net.nw-union.net/account`）へのリンクにする
+- 招待リンクは net の `/welcome?invite=<トークン>`（開くと名前とパスキーを決めるだけで登録できる）。応答の `url` にそのまま入れて返す（soko は net の URL の形を知らなくてよい）
+- パスキーの追加・削除と退会は API にしない。どちらも net のページでパスキーの操作（本人確認）が要るので、soko からは net のアカウントの画面（トップのポップアップ。`https://net.nw-union.net/#account`）へのリンクにする
 
 ## 5. net → soko のイベント
 
@@ -318,6 +319,8 @@ net から soko に送るのは **退会（`user.deleted`）だけ**。プロフ
 - Cloudflare Queues でも作れるが、まずは outbox + cron（D1 だけで完結し、soko の今の作りに近い）にする
 
 ## 6. 移行
+
+> **いまは作らない**: 作りを単純にするため、net 側の移行の仕組み（`/migrate` の画面・移行コードの確認・`scripts/import-from-soko.mjs` でのデータの写し）はいったんなくした（2026-12）。下は検討の記録として残す。移行が必要になったら、ここから作り直す。
 
 ### 6.1 パスキーの問題
 
@@ -348,7 +351,7 @@ net 側の流れ: `/migrate?code=…` の画面 → `POST /api/auth/migrate/rede
 
 ### 6.2 データの移し方
 
-- net の D1 へ: `user`（ID・`createdAt` もそのまま）・`account`（登録用の email/password の行）・`invites`。`passkey` は写さない（net では使えず、写すと「パスキーを作った人」と見なされて作り直しの案内が出なくなる）。`scripts/import-from-soko.mjs` で写す。手順は [../migration-from-soko.md](../migration-from-soko.md)
+- net の D1 へ: `user`（ID・`createdAt` もそのまま）・`account`（登録用の email/password の行）・`invites`。`passkey` は写さない（net では使えず、写すと「パスキーを作った人」と見なされて作り直しの案内が出なくなる）
 - R2 のアイコン画像: net のバケットへコピー。`user.image` のパス（`/files/avatars/<key>`）は net でも同じパスで配信するので変えない。ID トークンの `picture` には `https://net.nw-union.net/files/avatars/<key>` の絶対 URL を入れる
 - soko の D1 で: 切り替えのマイグレーションで `members` を作り、今の `user` から `INSERT INTO members SELECT id, createdAt, …` で写す（切り替え後にまだログインしていない人も、通知のバッジの本数と MCP で必要なため）。ユーザー ID は net と同じなので、ID の結び付けは要らない
 
@@ -401,16 +404,16 @@ net が配信し、soko は URL を表示するだけ。soko の CSP（`middlewa
 
 ### 7.5 画面の分け方
 
-net の画面は、**net のページでしかできないもの**だけにする（決定）。メンバーがふだん触る画面は soko に集め、net の画面を見るのはログインとパスキーを足すときくらいにする。
+最初は「net の画面は net のページでしかできないものだけ」にしたが、2026-12-22 に、net のトップの ACCOUNT のポップアップでアカウントのことはすべてできるように変えた（soko を開かなくても、招待とプロフィールの変更ができるように）。soko の画面からも、同じ API で扱える。
 
 | 画面 | 置き場所 | 理由 |
 | :-- | :-- | :-- |
-| ログイン・招待コードでの登録・最初のパスキー作成（`/welcome`） | net | パスキーは rpID（`net.nw-union.net`）のページでしか作れず、使えない |
-| パスキーの追加・削除・退会（net の `/account`） | net | 同じくパスキーの操作（本人確認）が要る |
+| ログイン・招待リンクでの登録と最初のパスキー作成（`/welcome?invite=…`） | net | パスキーは rpID（`net.nw-union.net`）のページでしか作れず、使えない |
+| パスキーの追加・削除・退会（ACCOUNT のポップアップ。`/#account`） | net | 同じくパスキーの操作（本人確認）が要る |
 | 外部のアプリの同意（`/oauth/consent`） | net | OAuth では、認可サーバーのページで本人が許可する決まり |
-| soko からの移行（`/migrate`） | net | net のパスキーを作るため |
 | サービスの登録（`/admin/clients`） | net | 管理用 |
-| プロフィールの編集（名前・色・アイコン）・招待コードの発行・接続中のアプリ | **soko** | net の API（4.6）で足りる。soko の `ProfileSheet.svelte` にまとめる |
+| プロフィールの編集（名前・色・アイコン）・招待リンクの発行 | net（ACCOUNT のポップアップ）と soko | net の API（4.6）で足りる。soko では `ProfileSheet.svelte` にまとめる |
+| 接続中のアプリ | soko | net の API（4.6）で足りる |
 
 検討したこと: net を API だけにし、パスキーの操作も soko のページで行う形。パスキーを親ドメイン（`nw-union.net`）に結び付けることになり（6.1 の C と同じ理由で守りが弱くなる）、OIDC のリダイレクトも使えず、外部のアプリの同意画面も置けないので取らない。
 
@@ -443,11 +446,10 @@ net/
     drizzle/           invite・profile・connection・outbox
     r2/                avatar
     event/             SET を作って署名し、RP に POST する
-    soko/              移行コードを soko に確かめる
   server/
     container.ts
     process/           退会・プロフィール変更 → イベントを積むポリシー
-  pages/               login（招待コードでの登録も）・welcome（パスキー作成）・index（トップ。にゅーチャンのページ）・account（パスキー・退会・サービスへのリンク）・oauth/consent・migrate・admin/clients
+  pages/               login（パスキーでログイン）・welcome（招待リンクでの登録とパスキー作成）・index（トップ。にゅーチャンのページ。ABOUT と ACCOUNT（プロフィール・招待・パスキー・退会・サービスへのリンク）のポップアップ）・oauth/consent・admin/clients
   routes/              /api/invite/start・/api/account/*（4.6）・/api/admin/clients・/api/events/jwks・/files/avatars/[key]・/.well-known/*
   crons/               outbox の再送
 ```
@@ -472,16 +474,16 @@ soko/
     api/net/events.ts user.deleted を受ける
     api/profile・api/avatar・api/invites・api/connections  画面から呼ばれ、net のアカウントの API へ取り次ぐ
   src/lib/components/
-    ProfileSheet.svelte  プロフィールの編集・招待コード・接続中のアプリ・通知の設定・net へのリンク
+    ProfileSheet.svelte  プロフィールの編集・招待リンク・接続中のアプリ・通知の設定・net へのリンク
 ```
 
 ## 9. 未決事項
 
-1. **パスキーの移行方式**: 6.1 の A（作り直し）で良いか。間に合わなかった人の扱い（視聴記録を諦めて招待し直す、で良いか）
+1. **パスキーの移行方式**（いまは移行の仕組みを作らない。6 章）: 6.1 の A（作り直し）で良いか。間に合わなかった人の扱い（視聴記録を諦めて招待し直す、で良いか）
 2. **ドメイン**: `net.nw-union.net` で良いか
 3. **プロフィールの持ち主**: 名前・色・アイコンを net に置く前提にしたが、「色」は soko だけのものとして soko に残す手もある
 4. **Webhook とキューのどちらで送るか**: まずは outbox + cron を推奨（送るのは `user.deleted` だけなので、頻度はごく低い）
 5. **共通コード**: しばらくコピーで良いか（`domain/shared/error.ts`・`vo.ts`・`lib/`）
 6. ~~**リフレッシュの競合**~~: ページを開いたときだけ更新する、に決めた（4.3）
 7. ~~**リフレッシュトークンをどこに置くか**~~: D1 の `sessions` に置き、Cookie にはセッション ID と表示用の値だけを入れる、に決めた（4.2）。RFC 10017 の BFF の形
-8. ~~**net の画面をどこまで持つか**~~: パスキーと同意に要るものだけにし、プロフィール・招待・接続中のアプリは soko の画面から net の API で扱う、に決めた（4.6・7.5）
+8. ~~**net の画面をどこまで持つか**~~: ACCOUNT のポップアップでアカウントのことはすべてできるようにし、soko の画面からも net の API で扱える、に決めた（4.6・7.5）
