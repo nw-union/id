@@ -21,6 +21,13 @@ export const inviteUrl = (origin: string, token: string): string =>
   `${origin}${INVITE_PATH}?invite=${encodeURIComponent(token)}`;
 
 /**
+ * 引き継ぎリンク. soko から写したメンバーが, 元のアカウントに入ってパスキーを作り直す (pages/claim.svelte. scripts/create-claim.mjs が作る)
+ */
+export const CLAIM_PATH = "/claim";
+export const claimUrl = (origin: string, token: string): string =>
+  `${origin}${CLAIM_PATH}?token=${encodeURIComponent(token)}`;
+
+/**
  * アイコン画像. R2 に保存し, /files/avatars/<キー> で配信する.
  * user.image にはこのパスを入れる. キーはサーバーが決めるランダムな名前で, URL を知らない人は辿り着けない
  */

@@ -8,6 +8,7 @@ import type {
 } from "./port.ts";
 import { newAccountWorkflow } from "./workflow/account.ts";
 import { newAvatarWorkflow } from "./workflow/avatar.ts";
+import { newClaimWorkflow } from "./workflow/claim.ts";
 import { newConnectionWorkflow } from "./workflow/connection.ts";
 import { newInviteWorkflow } from "./workflow/invite.ts";
 import { newProfileWorkflow } from "./workflow/profile.ts";
@@ -24,6 +25,7 @@ export const newMemberUsecase = (
   random: RandomPort,
 ): MemberUsecase => ({
   ...newInviteWorkflow(invite, clock, random),
+  ...newClaimWorkflow(invite, clock),
   ...newProfileWorkflow(profile, clock),
   ...newAvatarWorkflow(profile, avatar, clock, random),
   ...newAccountWorkflow(profile, avatar, clock),

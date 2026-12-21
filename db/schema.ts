@@ -20,6 +20,21 @@ export const invites = sqliteTable("invites", {
   createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
 });
 
+// 引き継ぎリンク。soko から写したメンバー（scripts/import-from-soko.mjs）が、元のアカウント（同じユーザー ID）に入り、パスキーを作り直すためのもの。
+// エンジニアが scripts/create-claim.mjs で作り、本人に渡す。開いてボタンを押すと、その人としてログインし（server/http/claim-plugin.ts）、/welcome でパスキーを作る。
+// 招待と同じく、トークンは保存せず SHA-256 のハッシュだけを持つ。1 回だけ使え、パスキーをすでに持っている人には使えない
+export const accountClaims = sqliteTable("account_claims", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  tokenHash: text("token_hash").notNull().unique(),
+  // 引き継ぐユーザーの ID（user.id）
+  userId: text("user_id").notNull(),
+  // この日時（UTC、"YYYY-MM-DD HH:MM:SS"）を過ぎると使えない
+  expiresAt: text("expires_at").notNull(),
+  // 使われた日時。空でなければ使用済み
+  usedAt: text("used_at"),
+  createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+});
+
 // net から各サービス（soko など、net でログインする自社のサービス）に送るイベントの送信待ち（outbox）。
 // 退会などのときに、送り先ごとに 1 行積み、送れたら消す。送れなければ next_attempt_at を延ばして、cron（crons/deliver-events.ts）が送り直す。
 // 何度か送っても届かないものは dead_at を入れて残す（手で調べて送り直す）。設計は docs/design/split-from-soko.md の 5 章

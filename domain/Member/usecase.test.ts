@@ -19,6 +19,8 @@ describe("newMemberUsecase", () => {
         "checkInvite",
         "claimInvite",
         "linkInvitedUser",
+        // Commands: 引き継ぎ
+        "redeemAccountClaim",
         // Commands: プロフィール・ログイン
         "updateProfile",
         "validateSignUp",

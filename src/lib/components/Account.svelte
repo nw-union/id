@@ -2,7 +2,7 @@
 import { useShared } from "@void/svelte";
 
 // トップ（pages/index.svelte）の ACCOUNT のポップアップの中身。プロフィール（名前・アイコン・イメージカラー）の変更、
-// 招待リンクの発行、パスキーの追加・削除、退会を置く。接続中のアプリは soko の画面から net のアカウントの API（/api/account/*）で扱う
+// 招待リンクの発行、パスキーの追加・削除、接続中のアプリ（外部のアプリへの許可）の取り消し、退会を置く
 
 import { onMount } from "svelte";
 import { AVATAR_SIZE, isHexColor, NAME_MAX } from "../../../domain/Member/rule.ts";
@@ -372,6 +372,46 @@ async function revokeInvite(id: number) {
 	await loadInvites();
 }
 
+// ---- 接続中のアプリ ----
+// MCP で soko を使う外部のアプリ（Claude・ChatGPT など）への許可. API はアカウントの API と同じ（/api/account/connections。ログイン中のセッションで呼ぶ）
+type AppItem = {
+	clientId: string;
+	name: string | null;
+	uri: string | null;
+	consentedAt: string;
+	lastUsedAt: string | null;
+};
+let apps = $state<AppItem[]>([]);
+let appsLoaded = $state(false);
+let appError = $state("");
+
+async function loadApps() {
+	const res = await fetch("/api/account/connections").catch(() => null);
+	if (res?.ok) apps = ((await res.json()) as { apps: AppItem[] }).apps;
+	else
+		appError =
+			"接続中のアプリを読み込めませんでした。ページを再読み込みしてください";
+	appsLoaded = true;
+}
+
+async function revokeApp(app: AppItem) {
+	const ok = await confirmDialog?.ask({
+		title: "接続を解除しますか？",
+		message: `「${app.name ?? "名前のないアプリ"}」は、あなたとして soko を使えなくなります（使用中のものは最長 1 時間で止まります）。もう一度使うには、アプリから接続し直してください。`,
+		confirmLabel: "解除",
+	});
+	if (!ok) return;
+	appError = "";
+	const res = await fetch(
+		`/api/account/connections/${encodeURIComponent(app.clientId)}`,
+		{ method: "DELETE" },
+	).catch(() => null);
+	if (!res?.ok)
+		appError =
+			"接続を解除できませんでした。時間をおいて、もう一度お試しください";
+	await loadApps();
+}
+
 // ---- アカウントの削除 ----
 let accountError = $state("");
 let deleting = $state(false);
@@ -403,10 +443,11 @@ async function deleteAccount() {
 }
 
 // ---- 読み込み ----
-// パスキーと招待の一覧を、ポップアップを開いたときに読み込む（開くたびに作り直される）
+// パスキー・招待・接続中のアプリの一覧を、ポップアップを開いたときに読み込む（開くたびに作り直される）
 onMount(() => {
 	loadPasskeys();
 	loadInvites();
+	loadApps();
 });
 </script>
 
@@ -542,6 +583,29 @@ onMount(() => {
   {/if}
   {#if passkeyError}
     <p role="alert" class="error">{passkeyError}</p>
+  {/if}
+</section>
+
+<!-- 外部のアプリ（Claude などの MCP のクライアント）への許可. 一覧と解除だけ（接続はアプリから始める） -->
+<section aria-labelledby="apps-title">
+  <h3 id="apps-title">APPS</h3>
+  {#if !appsLoaded}
+    <p class="status">読み込んでいます…</p>
+  {:else if apps.length === 0}
+    <p class="status">接続中のアプリはありません。</p>
+  {:else}
+    <ul class="items">
+      {#each apps as app (app.clientId)}
+        <li>
+          <span class="item-name">{app.name ?? "(名前なし)"}</span>
+          <small>{new Date(app.lastUsedAt ?? app.consentedAt).toLocaleDateString("ja-JP")}</small>
+          <button type="button" class="btn small" onclick={() => revokeApp(app)} aria-label="{app.name ?? 'アプリ'} の接続を解除">解除</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#if appError}
+    <p role="alert" class="error">{appError}</p>
   {/if}
 </section>
 

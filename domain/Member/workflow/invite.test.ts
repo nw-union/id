@@ -58,6 +58,11 @@ type State = {
   usable: Set<string>;
 };
 
+// テストで使わないリポジトリのメソッド. 呼ばれたら失敗させる
+const notUsed = (): never => {
+  throw new Error("このテストでは使わない");
+};
+
 const newFakes = (init: Partial<State> = {}) => {
   const state: State = {
     limit: null,
@@ -94,6 +99,7 @@ const newFakes = (init: Partial<State> = {}) => {
       linked.push({ hash, user });
       return okAsync(undefined);
     },
+    consumeAccountClaim: notUsed,
   };
   return {
     wf: newInviteWorkflow(repo, clock, random),
@@ -105,11 +111,6 @@ const newFakes = (init: Partial<State> = {}) => {
   };
 };
 
-// テストで使わないリポジトリのメソッド. 呼ばれたら失敗させる
-const notUsed = (): never => {
-  throw new Error("このテストでは使わない");
-};
-
 const newListFakes = (usage: { limit: number | null; used: number }) => {
   const repo: InviteRepositoryPort = {
     listInvites: () => okAsync([invite]),
@@ -119,6 +120,7 @@ const newListFakes = (usage: { limit: number | null; used: number }) => {
     isUsableInvite: notUsed,
     claimInvite: notUsed,
     setInvitedUser: notUsed,
+    consumeAccountClaim: notUsed,
   };
   return newInviteWorkflow(repo, clock, random);
 };

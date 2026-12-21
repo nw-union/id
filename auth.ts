@@ -7,6 +7,7 @@ import { FRESH_AGE_SECONDS } from "./domain/Member/workflow/account.ts";
 import { DEFAULT_INVITE_LIMIT } from "./domain/Member/workflow/invite.ts";
 import { container } from "./server/container.ts";
 import { valueOrThrowAPIError } from "./server/http/auth-error.ts";
+import { accountClaim } from "./server/http/claim-plugin.ts";
 import { absoluteImage } from "./server/oauth/picture.ts";
 import { isAllowedRedirectUri } from "./server/oauth/redirect.ts";
 import {
@@ -227,6 +228,8 @@ export default defineAuth(({ defaults }) => {
       }),
     },
     plugins: [
+      // 引き継ぎリンク（soko から写したメンバーが、元のアカウントでログインしてパスキーを作り直す）。server/http/claim-plugin.ts
+      accountClaim(),
       ...(defaults.plugins ?? []),
       // 登録後（ユーザー作成・ログインした後）に、パスキーを追加する。rpID は net のホスト名（soko のパスキーとは別）
       // パスキーがログインの唯一の手段なので、端末の本人確認（生体認証・PIN。UV）を必須にする。
