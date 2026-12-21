@@ -129,11 +129,6 @@ export interface ConnectedApp {
 export interface FirstPartyService {
   readonly type: "FirstPartyService";
   readonly clientId: OAuthClientId;
-  readonly name: string | null;
-  // 一言の説明 (登録のときの metadata.description). なければ null
-  readonly description: string | null;
-  // サービスのトップの URL. なければ null
-  readonly uri: string | null;
   // ログインの戻り先・ログアウト後の戻り先
   readonly redirectUris: string[];
   readonly postLogoutRedirectUris: string[];

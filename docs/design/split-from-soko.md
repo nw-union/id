@@ -375,7 +375,7 @@ net 側の流れ: `/migrate?code=…` の画面 → `POST /api/auth/migrate/rede
 
 ### 7.0 自社のサービスの登録
 
-soko などの自社のサービスは、DCR ではなく、エンジニアが `scripts/register-client.mjs` で DB に直接登録する（2026-12-22 に、管理用の画面 `/admin/clients` と `ADMIN_TOKEN`・`ADMIN_USER_IDS` をやめて変えた。登録は soko をつなぐときの 1 回くらいなので、画面と API を持つより、本番の DB に書ける人だけができる方が簡単で守りも固い）。自社のサービスの一覧は DB が正で、ログインの戻り先の許可とトップの SERVICES の欄は DB の登録から作る（2026-12-22。それまでは env `SOKO_ORIGIN` から作っていた。サービスを足すのに net のデプロイも環境変数も要らないようにした）。soko の MCP のリソースだけは、MCP のスコープと同じく soko の API の決まりとしてコードに書く。クライアントの決まりはスクリプトにコードで書き、`client_secret` だけをスクリプトが作って 1 回表示する（DB にはハッシュだけ）。better-auth のクライアントの管理の API は `clientPrivileges: () => false` で誰にも許さない。クライアントは `referenceId = "nwu"` にして、人に結び付けない（`oauthClient.userId` は ON DELETE CASCADE で、その人の退会でクライアントが消えるため）。`skip_consent`（同意画面を出さない）・`enable_end_session`・`require_pkce`・`client_secret_basic`・scope `openid profile offline_access` で作り、`events_uri` を `metadata` に持つ。`redirect_uris` は `SOKO_ORIGIN` など自社の origin だけ（`server/oauth/redirect.ts`）。
+soko などの自社のサービスは、DCR ではなく、エンジニアが `scripts/register-client.mjs` で DB に直接登録する（2026-12-22 に、管理用の画面 `/admin/clients` と `ADMIN_TOKEN`・`ADMIN_USER_IDS` をやめて変えた。登録は soko をつなぐときの 1 回くらいなので、画面と API を持つより、本番の DB に書ける人だけができる方が簡単で守りも固い）。自社のサービスの一覧は DB が正で、ログインの戻り先の許可は DB の登録から作る（2026-12-22。それまでは env `SOKO_ORIGIN` から作っていた。サービスを足すのに net のデプロイも環境変数も要らないようにした）。soko の MCP のリソースだけは、MCP のスコープと同じく soko の API の決まりとしてコードに書く。クライアントの決まりはスクリプトにコードで書き、`client_secret` だけをスクリプトが作って 1 回表示する（DB にはハッシュだけ）。better-auth のクライアントの管理の API は `clientPrivileges: () => false` で誰にも許さない。クライアントは `referenceId = "nwu"` にして、人に結び付けない（`oauthClient.userId` は ON DELETE CASCADE で、その人の退会でクライアントが消えるため）。`skip_consent`（同意画面を出さない）・`enable_end_session`・`require_pkce`・`client_secret_basic`・scope `openid profile offline_access` で作り、`events_uri` を `metadata` に持つ。`redirect_uris` は `SOKO_ORIGIN` など自社の origin だけ（`server/oauth/redirect.ts`）。
 
 net からログアウトすると（`session.delete.before`）、そのセッションで自社のサービスに出したリフレッシュトークンを消す（`offline_access` のトークンはセッションが消えても残るため）。サービス側は次の更新（4.3）でログアウトになる。パスキーを作っていない人は authorize から `/welcome` に回し、作ってから authorize に戻す。
 
@@ -460,7 +460,7 @@ net/
   server/
     container.ts
     process/           退会・プロフィール変更 → イベントを積むポリシー
-  pages/               login（パスキーでログイン）・welcome（招待リンクでの登録とパスキー作成）・index（トップ。にゅーチャンのページ。ABOUT と ACCOUNT（プロフィール・招待・パスキー・退会・サービスへのリンク）のポップアップ）・oauth/consent
+  pages/               login（パスキーでログイン）・welcome（招待リンクでの登録とパスキー作成）・index（トップ。にゅーチャンのページ。ABOUT と ACCOUNT（プロフィール・招待・パスキー・退会）のポップアップ）・oauth/consent
   routes/              /api/account/*（4.6）・/api/events/jwks・/files/avatars/[key]・/.well-known/*
   crons/               outbox の再送
 ```

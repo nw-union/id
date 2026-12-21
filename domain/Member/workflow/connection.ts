@@ -1,10 +1,10 @@
-// ワークフロー: 外部のアプリ・自社のサービス (RevokeConnectedApp 外部のアプリへの許可を取り消す・RevokeSessionGrants ログアウトしたセッションから自社のサービスへの許可を取り消す・接続中のアプリの一覧・自社のサービスの一覧と origin)
+// ワークフロー: 外部のアプリ・自社のサービス (RevokeConnectedApp 外部のアプリへの許可を取り消す・RevokeSessionGrants ログアウトしたセッションから自社のサービスへの許可を取り消す・接続中のアプリの一覧・自社のサービスの origin)
 // 外部のアプリは MCP のクライアント (Claude・ChatGPT など). 自社のサービスは soko など, net でログインするサービス.
 // どちらの許可も better-auth の oauth-provider が OAuth (OIDC) で発行する
 import { sequence, stepAsync } from "@nw-union/nw-utils/lib/rslt";
 import { newUserId } from "../../shared/vo.ts";
 import type { MemberUsecase } from "../api.ts";
-import { convToConnectedAppDto, convToServiceDto } from "../converter.ts";
+import { convToConnectedAppDto } from "../converter.ts";
 import type { ConnectionRepositoryPort } from "../port.ts";
 import type { FirstPartyService } from "../type.ts";
 import { newOAuthClientId, newSessionId } from "../vo.ts";
@@ -52,7 +52,6 @@ export const newConnectionWorkflow = (
   | "revokeConnectedApp"
   | "revokeSessionGrants"
   | "listConnectedApps"
-  | "listServices"
   | "listFirstPartyOrigins"
 > => ({
   /**
@@ -88,17 +87,6 @@ export const newConnectionWorkflow = (
       r.listConnectedApps,
       // Step 3. View に組み立てる
       (apps) => ({ apps: apps.map(convToConnectedAppDto) }),
-    ),
-
-  /**
-   * 自社のサービスの一覧
-   */
-  listServices: () =>
-    stepAsync(
-      // Step 1. DB 取得
-      r.listFirstPartyServices(),
-      // Step 2. View に組み立てる
-      (services) => ({ services: services.map(convToServiceDto) }),
     ),
 
   /**

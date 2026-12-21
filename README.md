@@ -68,7 +68,6 @@ net のアカウントのことは、すべて net のトップ（`/`）の **AC
 - **LOGIN**（ログイン前）: その場でパスキーでログインし、ACCOUNT のポップアップを開く
 - **ACCOUNT**（ログイン後）: NWU ACCOUNT のポップアップ（`src/lib/components/Account.svelte`）。`/#account` で開くと、最初から開く。サービスからは、このリンクで net のアカウントの画面に来る
   - プロフィール: アイコン画像・名前・イメージカラーの表示と編集
-  - SERVICES: net でログインするサービス（DB に登録した自社のサービス）へのリンク
   - INVITES: 招待リンクの発行（リンクは発行した直後だけ見せる）・一覧・未使用の取り消し
   - PASSKEYS: パスキーの一覧・追加・削除
   - ログアウト・退会
@@ -326,13 +325,13 @@ bun scripts/create-invite.mjs --remote           # 最初のメンバーの招�
 ### サービスの登録
 
 自社のサービス（soko など）は、エンジニアがスクリプトで DB に直接登録する。登録の画面と API は持たない。
-自社のサービスの一覧は DB（`oauthClient` の同意画面を出さないクライアント）が正で、net はそこから、ログインの戻り先の許可（`auth.ts` の `validateRedirectUri`）とトップの SERVICES の欄を作る。サービスを足すのに net のデプロイも環境変数も要らない。
+自社のサービスの一覧は DB（`oauthClient` の同意画面を出さないクライアント）が正で、net はそこから、ログインの戻り先の許可（`auth.ts` の `validateRedirectUri`）を作る。サービスを足すのに net のデプロイも環境変数も要らない。
 
 ```sh
 bun scripts/register-client.mjs soko --remote   # 本番の DB に登録する（net を一度開いてから）
 ```
 
-1. クライアントの決まり（`client_id`・名前・SERVICES に出す説明・リダイレクト先・ログアウト後の戻り先・イベントの送り先）は、`scripts/register-client.mjs` の `CLIENTS` にコードで書く。変えるときは PR でレビューする
+1. クライアントの決まり（`client_id`・名前・リダイレクト先・ログアウト後の戻り先・イベントの送り先）は、`scripts/register-client.mjs` の `CLIENTS` にコードで書く。変えるときは PR でレビューする
 2. スクリプトを実行すると、`client_secret` を作って 1 回だけ表示する。DB には better-auth と同じ形のハッシュ（SHA-256 の base64url）だけを置く
 3. 表示された `client_id`・`client_secret` をサービスの環境変数（secret）に入れる。`client_secret` はコードに書かない
 
@@ -387,7 +386,6 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | WF | `revokeConnectedApp` | 外部のアプリ（MCP のクライアント）への許可を取り消す |
 | WF | `revokeSessionGrants` | net からログアウトしたとき、そのセッションで自社のサービスに出したリフレッシュトークンを消す |
 | Qry | `listConnectedApps` | 許可している外部のアプリの一覧 |
-| Qry | `listServices` | 自社のサービス（DB に登録した、同意画面を出さないクライアント）の一覧。トップの SERVICES に出す |
 | Qry | `listFirstPartyOrigins` | 自社のサービスの戻り先の origin。ログインの戻り先の許可リストに入れる |
 
 ### Event（サービスへのお知らせ）

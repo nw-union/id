@@ -4,17 +4,6 @@ import { useShared } from "@void/svelte";
 // トップ（pages/index.svelte）の ACCOUNT のポップアップの中身。プロフィール（名前・アイコン・イメージカラー）の変更、
 // 招待リンクの発行、パスキーの追加・削除、退会を置く。接続中のアプリは soko の画面から net のアカウントの API（/api/account/*）で扱う
 
-// net でログインするサービス（DB に登録した自社のサービス。domain/Member/api.ts の ServiceDto）
-type Service = {
-	clientId: string;
-	name: string;
-	description: string | null;
-	url: string | null;
-};
-let { services }: { services: Service[] } = $props();
-// リンクにできる（URL のある）ものだけを出す
-const linkedServices = $derived(services.filter((s) => s.url !== null));
-
 import { onMount } from "svelte";
 import { AVATAR_SIZE, isHexColor, NAME_MAX } from "../../../domain/Member/rule.ts";
 import { authClient, isPasskeyCancelled } from "../client/auth-client";
@@ -487,22 +476,6 @@ onMount(() => {
   </section>
 {/if}
 
-<!-- net でログインするサービス -->
-{#if linkedServices.length > 0}
-  <section aria-labelledby="services-title">
-    <h3 id="services-title">SERVICES</h3>
-    {#each linkedServices as service (service.clientId)}
-      <a class="service" href={service.url}>
-        <span class="service-name">{service.name}</span>
-        {#if service.description}
-          <span class="service-desc">{service.description}</span>
-        {/if}
-        <span class="service-arrow" aria-hidden="true">&gt;</span>
-      </a>
-    {/each}
-  </section>
-{/if}
-
 <!-- 招待リンクを作って渡す。開いた人は、名前とパスキーを決めるだけで登録できる -->
 <section aria-labelledby="invites-title">
   <h3 id="invites-title">INVITES</h3>
@@ -725,37 +698,6 @@ onMount(() => {
     border: 1px solid var(--ink);
   }
 
-
-  /* net でログインするサービス */
-  .service {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    padding: 6px 12px;
-    border: 2px solid var(--ink);
-    color: var(--ink);
-    text-decoration: none;
-  }
-
-  .service-arrow {
-    grid-column: 3;
-  }
-
-  .service:hover {
-    background: var(--ink);
-    color: var(--bg);
-  }
-
-  .service-name {
-    font: 11px/1 var(--pixel);
-  }
-
-  .service-desc {
-    font-size: 12px;
-    opacity: 0.85;
-  }
 
   .status {
     margin: 0 0 10px;
