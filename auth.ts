@@ -7,11 +7,6 @@ import { env } from "void/env";
 import { FRESH_AGE_SECONDS } from "./domain/Member/workflow/account.ts";
 import { DEFAULT_INVITE_LIMIT } from "./domain/Member/workflow/invite.ts";
 import { container } from "./server/container.ts";
-import {
-  ADMIN_TOKEN_HEADER,
-  isAdminRequest,
-  parseAdminUserIds,
-} from "./server/http/admin-token.ts";
 import { valueOrThrowAPIError } from "./server/http/auth-error.ts";
 import { absoluteImage } from "./server/oauth/picture.ts";
 import { isAllowedRedirectUri } from "./server/oauth/redirect.ts";
@@ -276,21 +271,10 @@ export default defineAuth(({ defaults }) => {
       }),
       // OIDC のプロバイダーと、MCP のための OAuth 2.1 の認可サーバー
       oauthProvider({
-        // クライアントの登録・変更・削除（DCR を除く）は、管理用のトークン（ADMIN_TOKEN）を付け、
-        // 管理者（ADMIN_USER_IDS）がパスキーでログインし直したばかりのセッションの要求だけ（server/http/admin-token.ts）。
-        // メンバーがログインしているだけでも、トークンが漏れただけでも、自社のサービスのクライアントは作れない（/api/admin/clients が使う）
-        clientPrivileges: ({ headers, user, session }) =>
-          isAdminRequest({
-            token: headers.get(ADMIN_TOKEN_HEADER),
-            expectedToken: readEnv(() => env.ADMIN_TOKEN),
-            adminUserIds: parseAdminUserIds(readEnv(() => env.ADMIN_USER_IDS)),
-            userId: user?.id,
-            sessionCreatedAt: session?.createdAt,
-            now: new Date(),
-          }),
-        // 管理用に作ったクライアントは、登録した人ではなく NWU のものにする。
-        // 人（userId）に結び付けると、その人が退会したときにクライアントごと消えてしまう（oauthClient.userId は ON DELETE CASCADE）
-        clientReference: () => "nwu",
+        // better-auth のクライアントの管理の API（作成・読み出し・変更・削除。ログインしたセッションで呼ぶもの）は、誰にも使わせない。
+        // 自社のサービス（soko など）は、エンジニアが scripts/register-client.mjs で DB に登録する。
+        // 外部のアプリの自己登録（DCR）は、セッションなしで呼ばれるので、ここを通らない（セッション付きで呼ばれたら断る）
+        clientPrivileges: () => false,
         loginPage: "/login",
         consentPage: "/oauth/consent",
         scopes: OAUTH_SCOPES,
@@ -320,7 +304,7 @@ export default defineAuth(({ defaults }) => {
         clientRegistrationDefaultResources: mcp ? [mcp] : [],
         clientRegistrationAllowedResources: mcp ? [mcp] : [],
         // 外部のアプリ（MCP のクライアント）は自分で登録する（DCR）。登録できるスコープは MCP のものだけ（OIDC のログインには使わせない）。
-        // 自社のサービス（soko など）は、管理用の API（routes/api/admin/clients.ts）で登録する
+        // 自社のサービス（soko など）は、scripts/register-client.mjs で DB に登録する
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultScopes: DCR_SCOPES,

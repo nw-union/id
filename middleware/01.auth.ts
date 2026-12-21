@@ -30,6 +30,6 @@ export default defineMiddleware(async (c, next) => {
         )
     : null;
   c.set("shared", { auth: { user: displayUser } });
-  // ページごとのログインの確認は、それぞれの loader で行う（トップ・/welcome・/oauth/consent・/admin/clients）
+  // ページごとのログインの確認は、それぞれの loader で行う（トップ・/welcome・/oauth/consent）
   await next();
 });

@@ -375,7 +375,7 @@ net 側の流れ: `/migrate?code=…` の画面 → `POST /api/auth/migrate/rede
 
 ### 7.0 自社のサービスの登録
 
-soko などの自社のサービスは、DCR ではなく管理用の画面（`/admin/clients`。裏は `POST /api/admin/clients`）で登録する。better-auth の登録（`adminCreateOAuthClient`）はログインしたセッションが必要なので、net にログインしたうえで env `ADMIN_TOKEN` を入れる。クライアントは `referenceId = "nwu"` にして、登録した人に結び付けない（`oauthClient.userId` は ON DELETE CASCADE で、その人の退会でクライアントが消えるため）。クライアントの管理は `clientPrivileges` で、`ADMIN_TOKEN` を付け、管理者（env `ADMIN_USER_IDS`）がパスキーでログインし直したばかり（10 分以内）のセッションの要求だけに許す（`server/http/admin-token.ts`）。`skip_consent`（同意画面を出さない）・`enable_end_session`・`require_pkce`・`client_secret_basic`・scope `openid profile offline_access` で作り、`events_uri` を `metadata` に持つ。`redirect_uris` は `SOKO_ORIGIN` など自社の origin だけ（`server/oauth/redirect.ts`）。
+soko などの自社のサービスは、DCR ではなく、エンジニアが `scripts/register-client.mjs` で DB に直接登録する（2026-12-22 に、管理用の画面 `/admin/clients` と `ADMIN_TOKEN`・`ADMIN_USER_IDS` をやめて変えた。登録は soko をつなぐときの 1 回くらいなので、画面と API を持つより、本番の DB に書ける人だけができる方が簡単で守りも固い）。クライアントの決まりはスクリプトにコードで書き、`client_secret` だけをスクリプトが作って 1 回表示する（DB にはハッシュだけ）。better-auth のクライアントの管理の API は `clientPrivileges: () => false` で誰にも許さない。クライアントは `referenceId = "nwu"` にして、人に結び付けない（`oauthClient.userId` は ON DELETE CASCADE で、その人の退会でクライアントが消えるため）。`skip_consent`（同意画面を出さない）・`enable_end_session`・`require_pkce`・`client_secret_basic`・scope `openid profile offline_access` で作り、`events_uri` を `metadata` に持つ。`redirect_uris` は `SOKO_ORIGIN` など自社の origin だけ（`server/oauth/redirect.ts`）。
 
 net からログアウトすると（`session.delete.before`）、そのセッションで自社のサービスに出したリフレッシュトークンを消す（`offline_access` のトークンはセッションが消えても残るため）。サービス側は次の更新（4.3）でログアウトになる。パスキーを作っていない人は authorize から `/welcome` に回し、作ってから authorize に戻す。
 
@@ -411,7 +411,6 @@ net が配信し、soko は URL を表示するだけ。soko の CSP（`middlewa
 | ログイン・招待リンクでの登録と最初のパスキー作成（`/welcome?invite=…`） | net | パスキーは rpID（`net.nw-union.net`）のページでしか作れず、使えない |
 | パスキーの追加・削除・退会（ACCOUNT のポップアップ。`/#account`） | net | 同じくパスキーの操作（本人確認）が要る |
 | 外部のアプリの同意（`/oauth/consent`） | net | OAuth では、認可サーバーのページで本人が許可する決まり |
-| サービスの登録（`/admin/clients`） | net | 管理用 |
 | プロフィールの編集（名前・色・アイコン）・招待リンクの発行 | net（ACCOUNT のポップアップ）と soko | net の API（4.6）で足りる。soko では `ProfileSheet.svelte` にまとめる |
 | 接続中のアプリ | soko | net の API（4.6）で足りる |
 
@@ -449,8 +448,8 @@ net/
   server/
     container.ts
     process/           退会・プロフィール変更 → イベントを積むポリシー
-  pages/               login（パスキーでログイン）・welcome（招待リンクでの登録とパスキー作成）・index（トップ。にゅーチャンのページ。ABOUT と ACCOUNT（プロフィール・招待・パスキー・退会・サービスへのリンク）のポップアップ）・oauth/consent・admin/clients
-  routes/              /api/account/*（4.6）・/api/admin/clients・/api/events/jwks・/files/avatars/[key]・/.well-known/*
+  pages/               login（パスキーでログイン）・welcome（招待リンクでの登録とパスキー作成）・index（トップ。にゅーチャンのページ。ABOUT と ACCOUNT（プロフィール・招待・パスキー・退会・サービスへのリンク）のポップアップ）・oauth/consent
+  routes/              /api/account/*（4.6）・/api/events/jwks・/files/avatars/[key]・/.well-known/*
   crons/               outbox の再送
 ```
 

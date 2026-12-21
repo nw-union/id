@@ -60,7 +60,6 @@ net のアカウントのことは、すべて net のトップ（`/`）の **AC
 | `/login` | パスキーでログインする。soko や外部のアプリからのログインもここに来る | 不要 |
 | `/welcome?invite=…` | 招待リンク。名前を入れて「パスキーを作って始める」を押すだけで、登録とパスキーの作成をする。使えないリンクなら、その旨を出す。パスキーの作成をやめた人も、パスキーを作るまでここから出られない | 不要（招待リンク） |
 | `/oauth/consent` | 外部のアプリ（MCP クライアント）への許可。スコープごとに選べ、書き込みのスコープは最初はオフ | 要る（ログインし直したばかり） |
-| `/admin/clients` | 管理者が、自社のサービスを OIDC のクライアントとして登録する（下の「サービスの登録」） | 管理者（ログインし直したばかり） |
 
 トップ（`/`）:
 
@@ -94,7 +93,7 @@ net のアカウントのことは、すべて net のトップ（`/`）の **AC
 
 | | 自社のサービス（soko など） | 外部のアプリ（MCP クライアント） |
 | :-- | :-- | :-- |
-| 登録 | 管理者が `/admin/clients` で登録する。持ち主は NWU（`referenceId = "nwu"`。人に結び付けないので、登録した人が退会しても消えない） | 動的登録（DCR）。認証なしで誰でも登録できる。PKCE 必須 |
+| 登録 | エンジニアが `scripts/register-client.mjs` で DB に登録する（下の「サービスの登録」）。持ち主は NWU（`referenceId = "nwu"`。人に結び付けない） | 動的登録（DCR）。認証なしで誰でも登録できる。PKCE 必須 |
 | 種類 | confidential（`client_secret_basic`） | public・ネイティブ（ループバックのコールバックも可） |
 | スコープ | `openid` `profile` `offline_access` `account` | `videos:read` `watches:write` `playlists:write` `sync:run` `offline_access` |
 | 宛先（`aud`） | `<net>/api/account` | `<soko>/api/mcp` |
@@ -170,7 +169,7 @@ sequenceDiagram
 - **パスキーの作成をやめた人**（登録は済んだがパスキーが無い）は、トップ（`pages/index.server.ts`）とサービスへのログイン（`auth.ts` の `hooks.before`）で `/welcome` に戻し、パスキーを作ってもらう
 - **メール＋パスワード**はユーザーを作るためだけに使う。パスワードはブラウザが捨てるランダムな値で、誰も知らない。`/sign-in/email`・パスワードの変更とリセット・メールの確認などのエンドポイントは閉じている（`disabledPaths`）
 - **パスキー**は、端末の本人確認（生体認証・PIN。`userVerification: required`）と、発見可能なクレデンシャル（`residentKey: required`）を必須にする。ユーザー名を入れずにログインでき、端末を持っているだけでは通らない。rpID は net のホスト名
-- **ログインし直したばかりのセッション**（10 分以内。`FRESH_AGE_SECONDS`）でだけ、パスキーの追加・削除、退会、外部のアプリへの許可、サービスの登録ができる。セッションが盗まれても、パスキーを差し替えて乗っ取られないように
+- **ログインし直したばかりのセッション**（10 分以内。`FRESH_AGE_SECONDS`）でだけ、パスキーの追加・削除、退会、外部のアプリへの許可ができる。セッションが盗まれても、パスキーを差し替えて乗っ取られないように
 - **最後のパスキー**は、画面だけでなくサーバー側でも削除させない（ログインの手段がなくなるため）
 - **プロフィール**: 変えるのはアカウントの API（`PATCH /api/account/profile`・`/api/account/avatar`）だけ。better-auth の `/update-user` は閉じ、`color` は登録でも設定させない（`input: false`）。名前は前後の空白を除いて 1〜30 文字。イメージカラーは `#rrggbb` だけ（style に埋め込むので、検証を通った値だけを保存する）。アイコンは JPEG・PNG・WebP の 2 MB まで（中身のバイト列で形式を確かめる）。R2 にランダムなキー（`<32 桁の 16 進>.jpg|png|webp`）で置き、キーを知らない人は辿り着けない
 
@@ -261,8 +260,8 @@ sequenceDiagram
 | セッションを盗まれてパスキーを差し替えられる | パスキーの追加・削除と退会は、ログインし直したばかり（10 分以内）のセッションだけ | `auth.ts` の `freshAge`・`hooks.before` |
 | ログインの手段がなくなる | 最後のパスキーはサーバー側でも削除させない | `checkPasskeyDeletion` |
 | パスキーのないまま、ほかのサービスに入る | authorize を止めて `/welcome` へ回す | `auth.ts` の `hooks.before` |
-| ログインせずに管理の画面を見る | ログインの要る画面（同意・サービスの登録）は、それぞれの loader で `/login` へ送る | `pages/oauth/consent.server.ts`・`pages/admin/clients.server.ts` |
-| 自社のクライアントを勝手に登録される（同意なしでログインさせられる） | `ADMIN_TOKEN`（定数時間で比べる）と、管理者（`ADMIN_USER_IDS`）がログインし直したばかりのセッションの両方が要る。どちらかが未設定なら誰も登録できない | `server/http/admin-token.ts` |
+| ログインせずに同意の画面を見る | loader で `/login` へ送る | `pages/oauth/consent.server.ts` |
+| 自社のクライアントを勝手に登録される（同意なしでログインさせられる） | 登録の画面と API を持たない。better-auth のクライアントの管理の API は誰にも許さず（`clientPrivileges: () => false`）、登録は本番の DB に書ける人（deploy できる人）がスクリプトで行う | `auth.ts`・`scripts/register-client.mjs` |
 | 別のサイトから、ログイン中の Cookie でアカウントの API を呼ばせる（CSRF） | Cookie で呼べるのは一部だけで、net 自身の画面からの要求（`Sec-Fetch-Site`・`Origin`）に限る | `server/http/account-api.ts` |
 | 認可コードを知らないサイトに渡す | リダイレクト先の許可リスト | `server/oauth/redirect.ts` |
 | 表示する値への注入 | 色・画像は検証してから保存し、画面に出す前にもう一度確かめて style・src に埋め込む | `updateProfile`・`getDisplayUser` |
@@ -307,21 +306,27 @@ bun run deploy     # Cloudflare Workers（nw-union のアカウント）に出�
 | `NET_ORIGIN` | net の origin（イベントの `iss`） |
 | `SOKO_ORIGIN` | soko の origin。リダイレクト先として許可し、MCP のリソース（`<soko>/api/mcp`）にする |
 | `EVENT_SIGNING_KEY` | イベントの署名鍵（ES256 の秘密鍵の JWK）。`bun scripts/generate-event-key.mjs` で作る |
-| `ADMIN_TOKEN` | サービスの登録に使うトークン。無ければ登録できない（ふだんは設定せず、登録するときだけ入れる） |
-| `ADMIN_USER_IDS` | サービスの登録ができるユーザーの ID（カンマ区切り）。無ければ登録できない |
 | `LOG_ADAPTER`・`LOG_LEVEL` | ログの出力先（json / console）と最小レベル |
 
 ### サービスの登録
 
-管理者（`ADMIN_USER_IDS`）のアカウントで net にパスキーでログインし直し、10 分以内に `/admin/clients` を開いて、`ADMIN_TOKEN` と、サービスのコールバック・ログアウト後の戻り先・イベントの送り先を入れて登録する（画面の裏は `POST /api/admin/clients`）。
-返ってくる `client_id`・`client_secret` をサービスの環境変数に入れる（`client_secret` はこのときにしか見られない）。
+自社のサービス（soko など）は、エンジニアがスクリプトで DB に直接登録する。登録の画面と API は持たない。
 
-- 同意画面を出さない（`skip_consent`）・PKCE 必須・scope は `openid profile offline_access account`
-- アカウントの API（`<net>/api/account`）のリソースに結び付ける。ログインの authorize と token で `resource=<net>/api/account` を付けると、アクセストークンがこの API 用の JWT になる（ID トークン・リフレッシュトークンも一緒に出る）
-- `redirect_uris` は `SOKO_ORIGIN` など自社のサービスの https の URL だけ
-- クライアントは登録した人ではなく NWU（`referenceId = "nwu"`）のものになる。登録した人が退会しても消えない
-- better-auth のクライアントの管理（作成・変更・削除）は、`ADMIN_TOKEN` を付け、管理者がパスキーでログインし直したばかりのセッションの要求にしか許さない（`auth.ts` の `clientPrivileges`・`server/http/admin-token.ts`）。トークンだけが漏れても登録できない。外部のアプリの DCR はこれまでどおり
-- サービスを登録するのは最初の 1 回くらいなので、`ADMIN_TOKEN` は登録するときだけ設定し、終わったら消しておく（無ければ `/admin/clients` からは誰も登録できない）
+```sh
+bun scripts/register-client.mjs soko --remote   # 本番の DB に登録する（net を一度開いてから）
+```
+
+1. クライアントの決まり（`client_id`・リダイレクト先・ログアウト後の戻り先・イベントの送り先）は、`scripts/register-client.mjs` の `CLIENTS` にコードで書く。変えるときは PR でレビューする
+2. スクリプトを実行すると、`client_secret` を作って 1 回だけ表示する。DB には better-auth と同じ形のハッシュ（SHA-256 の base64url）だけを置く
+3. 表示された `client_id`・`client_secret` をサービスの環境変数（secret）に入れる。`client_secret` はコードに書かない
+4. net の `SOKO_ORIGIN` を、サービスの origin にする（リダイレクト先の許可に使う）
+
+- もう一度実行すると、設定を書き直し、`client_secret` を作り直す（前の `client_secret` は使えなくなる）。削除は `bunx void db execute "DELETE FROM oauthClient WHERE clientId = '<client_id>'"`
+- 登録するクライアント: 同意画面を出さない（`skip_consent`）・PKCE 必須・`client_secret_basic`・scope は `openid profile offline_access account`・持ち主は NWU（`referenceId = "nwu"`）
+- アカウントの API（`<net>/api/account`）のリソースに結び付ける。ログインの authorize と token で `resource=<net>/api/account` を付けると、アクセストークンがこの API 用の JWT になる（ID トークン・リフレッシュトークンも一緒に出る）。このリソースの行は net が起動したときに作るので、net を一度開いてから実行する
+- better-auth の oauth-provider のテーブル（`oauthClient`・`oauthClientResource`）に直接書くので、better-auth を更新して列が変わったら、スクリプトも合わせる
+- better-auth のクライアントの管理の API（作成・変更・削除など）は、誰にも使わせない（`auth.ts` の `clientPrivileges`）。外部のアプリの DCR はこれまでどおり
+- リダイレクト先は https だけ。better-auth は web のクライアントに http の戻り先を許さないので、ローカルで soko とつなぐときは `auth.ts` に `allowInsecureRedirectUri` を足す必要がある
 
 <br />
 
