@@ -1,13 +1,7 @@
-<script module lang="ts">
-// ログイン前後の画面は共通レイアウト（ヘッダー付き）を使わない
-export const layout = false;
-</script>
-
 <script lang="ts">
   import { useShared } from "@void/svelte";
   import { NAME_MAX } from "../domain/Member/rule.ts";
   import { authClient, isPasskeyCancelled } from "../src/lib/client/auth-client";
-  import PixelScreen from "../src/lib/components/PixelScreen.svelte";
   import type { Props } from "./welcome.server";
 
 
@@ -98,28 +92,26 @@ export const layout = false;
   }
 </script>
 
-<PixelScreen>
-  {#if mode === "invalid"}
-    <h1>INVALID INVITE</h1>
-    <p>招待リンクが正しくないか、期限切れか、すでに使われています。招待してくれたメンバーに、新しい招待リンクをもらってください。</p>
-    <a class="btn" href="/">トップへ</a>
-  {:else}
-    <h1>WELCOME</h1>
-    <p>NWU で呼ばれたい名前を決めて、この端末でパスキーを作ります。</p>
+{#if mode === "invalid"}
+  <h1>INVALID INVITE</h1>
+  <p>招待リンクが正しくないか、期限切れか、すでに使われています。招待してくれたメンバーに、新しい招待リンクをもらってください。</p>
+  <a class="btn" href="/">トップへ</a>
+{:else}
+  <h1>WELCOME</h1>
+  <p>NWU で呼ばれたい名前を決めて、この端末でパスキーを作ります。</p>
 
-    <form onsubmit={submit}>
-      <label for="name">なまえ</label>
-      <input id="name" bind:value={name} maxlength={NAME_MAX} required autocomplete="nickname" />
-      {#if error}
-        <p role="alert" class="error">{error}</p>
-      {/if}
-      <button type="submit" class="btn primary" disabled={pending || !name.trim()} aria-busy={pending}>
-        {pending ? "せっていしています…" : "▶ パスキーを作って始める"}
-      </button>
-      <p class="note">次からは、パスキー（指紋・顔認証など）でログインします。</p>
-    </form>
-  {/if}
-</PixelScreen>
+  <form onsubmit={submit}>
+    <label for="name">なまえ</label>
+    <input id="name" bind:value={name} maxlength={NAME_MAX} required autocomplete="nickname" />
+    {#if error}
+      <p role="alert" class="error">{error}</p>
+    {/if}
+    <button type="submit" class="btn primary" disabled={pending || !name.trim()} aria-busy={pending}>
+      {pending ? "せっていしています…" : "▶ パスキーを作って始める"}
+    </button>
+    <p class="note">次からは、パスキー（指紋・顔認証など）でログインします。</p>
+  </form>
+{/if}
 
 <style>
   form {
