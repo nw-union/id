@@ -95,7 +95,7 @@ net のアカウントのことは、すべて net のトップ（`/`）の **AC
 | :-- | :-- | :-- |
 | 登録 | エンジニアが `scripts/register-client.mjs` で DB に登録する（下の「サービスの登録」）。持ち主は NWU（`referenceId = "nwu"`。人に結び付けない） | 動的登録（DCR）。認証なしで誰でも登録できる。PKCE 必須 |
 | 種類 | confidential（`client_secret_basic`） | public・ネイティブ（ループバックのコールバックも可） |
-| スコープ | `openid` `profile` `offline_access` `account` | `videos:read` `watches:write` `playlists:write` `sync:run` `offline_access` |
+| スコープ | `openid` `profile` `offline_access` `account` | `soko:read` `soko:write` `soko:admin` `offline_access` |
 | 宛先（`aud`） | `<net>/api/account` | `<soko>/api/mcp` |
 | 同意画面 | 出さない（`skip_consent`） | net の `/oauth/consent`。書き込みのスコープは最初はオフ |
 

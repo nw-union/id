@@ -20,7 +20,7 @@ type Row = {
 
 /**
  * better-auth の string[] の列. D1 では JSON の文字列を, さらに JSON の文字列にした形で入っている
- * (例: "\"[\\\"videos:read\\\"]\""). 何重でも解き, JSON でなければ空白区切りとして読む
+ * (例: "\"[\\\"soko:read\\\"]\""). 何重でも解き, JSON でなければ空白区切りとして読む
  */
 export const parseScopes = (raw: string | null): string[] => {
   let v: unknown = raw;
