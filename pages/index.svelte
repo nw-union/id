@@ -121,7 +121,8 @@
     <form method="dialog">
       <button type="submit" class="close" aria-label="閉じる">×</button>
     </form>
-    <h2 id="about-title">What is NWU</h2>
+    <!-- 開いたときのフォーカスは見出しに置く（指定しないと、最初のボタンの × に当たって枠が出る） -->
+    <h2 id="about-title" tabindex="-1" autofocus>What is NWU</h2>
     <div class="body">
       <p>
         NWU（nw-union）は、生活や仕事を持つ人たちが、思考や表現を持ち寄り、消耗せずに続けるための緩やかな共同体である。<br />
@@ -167,7 +168,7 @@
       <form method="dialog">
         <button type="submit" class="close" aria-label="閉じる">×</button>
       </form>
-      <h2 id="account-title">NWU ACCOUNT</h2>
+      <h2 id="account-title" tabindex="-1" autofocus>NWU ACCOUNT</h2>
       <div class="body">
         {#if accountOpen}
           <Account {services} />
@@ -282,6 +283,10 @@
     margin: 0 0 12px;
     padding-right: 34px; /* 閉じるボタンと重ねない */
     font: 14px/1.4 var(--pixel);
+  }
+  /* 操作するものではないので、フォーカスの枠は出さない */
+  h2:focus {
+    outline: none;
   }
   .body {
     overflow: auto;
