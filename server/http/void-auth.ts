@@ -12,13 +12,6 @@ type VoidAuth = {
     getOAuthServerConfig: (...args: unknown[]) => unknown;
     // oauth-provider（auth.ts）: /.well-known/openid-configuration の中身
     getOpenIdConfig: (...args: unknown[]) => unknown;
-    // oauth-provider（auth.ts）: 自社のサービス（soko など）をクライアントとして登録する。サーバーの中からだけ呼べる
-    adminCreateOAuthClient: (args: {
-      body: Record<string, unknown>;
-      headers: Headers;
-    }) => Promise<
-      { client_id: string; client_secret?: string } & Record<string, unknown>
-    >;
     // oauth-provider（auth.ts）: 同意画面に出すクライアントの名前など（自己申告）
     getOAuthClientPublic: (args: {
       query: { client_id: string };
@@ -39,8 +32,7 @@ const isVoidAuth = (v: unknown): v is VoidAuth => {
     typeof api?.getJwks === "function" &&
     typeof api?.getOAuthServerConfig === "function" &&
     typeof api?.getOAuthClientPublic === "function" &&
-    typeof api?.getOpenIdConfig === "function" &&
-    typeof api?.adminCreateOAuthClient === "function"
+    typeof api?.getOpenIdConfig === "function"
   );
 };
 
