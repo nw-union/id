@@ -1,6 +1,7 @@
 import { stepAsync } from "@nw-union/nw-utils/lib/rslt";
 import { sql } from "void/db";
 import type { InviteRepositoryPort } from "../../domain/Member/port.ts";
+import { mustVo, newUserId } from "../../domain/shared/vo.ts";
 import { type Database, query, toSqliteDatetime } from "./util.ts";
 
 type InviteRow = {
@@ -100,6 +101,21 @@ export const newInviteRepository = (db: Database): InviteRepositoryPort => ({
         WHERE token_hash = ${hash} AND ${usable(toSqliteDatetime(now))}`),
       ),
       (result) => Boolean(result.meta?.changes),
+    ),
+
+  consumeAccountClaim: (hash, now) =>
+    stepAsync(
+      query("consumeAccountClaim", () =>
+        db.all<{ user_id: string }>(sql`
+        UPDATE account_claims SET used_at = ${toSqliteDatetime(now)}
+        WHERE token_hash = ${hash}
+          AND used_at IS NULL
+          AND expires_at > ${toSqliteDatetime(now)}
+          AND EXISTS (SELECT 1 FROM user WHERE id = account_claims.user_id)
+          AND NOT EXISTS (SELECT 1 FROM passkey WHERE userId = account_claims.user_id)
+        RETURNING user_id`),
+      ),
+      ([row]) => (row ? mustVo(newUserId(row.user_id)) : null),
     ),
 
   setInvitedUser: (hash, user) =>

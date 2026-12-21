@@ -59,6 +59,7 @@ net のアカウントのことは、すべて net のトップ（`/`）の **AC
 | `/` | トップ（下に詳しく） | 不要（ACCOUNT はログインしているときだけ） |
 | `/login` | パスキーでログインする。soko や外部のアプリからのログインもここに来る | 不要 |
 | `/welcome?invite=…` | 招待リンク。名前を入れて「パスキーを作って始める」を押すだけで、登録とパスキーの作成をする。使えないリンクなら、その旨を出す。パスキーの作成をやめた人も、パスキーを作るまでここから出られない | 不要（招待リンク） |
+| `/claim?token=…` | soko からの引き継ぎリンク。「引き継ぐ」を押すと元のアカウントでログインし、`/welcome` でパスキーを作る（下の「soko からの引き継ぎ」） | 不要（引き継ぎリンク） |
 | `/oauth/consent` | 外部のアプリ（MCP クライアント）への許可。スコープごとに選べ、書き込みのスコープは最初はオフ | 要る（ログインし直したばかり） |
 
 トップ（`/`）:
@@ -70,6 +71,7 @@ net のアカウントのことは、すべて net のトップ（`/`）の **AC
   - プロフィール: アイコン画像・名前・イメージカラーの表示と編集
   - INVITES: 招待リンクの発行（リンクは発行した直後だけ見せる）・一覧・未使用の取り消し
   - PASSKEYS: パスキーの一覧・追加・削除
+  - APPS: 許可している外部のアプリ（MCP のクライアント）の一覧と、許可の取り消し
   - ログアウト・退会
 
 ### サービスとアプリに提供するもの
@@ -172,6 +174,23 @@ sequenceDiagram
 - **最後のパスキー**は、画面だけでなくサーバー側でも削除させない（ログインの手段がなくなるため）
 - **プロフィール**: 変えるのはアカウントの API（`PATCH /api/account/profile`・`/api/account/avatar`）だけ。better-auth の `/update-user` は閉じ、`color` は登録でも設定させない（`input: false`）。名前は前後の空白を除いて 1〜30 文字。イメージカラーは `#rrggbb` だけ（style に埋め込むので、検証を通った値だけを保存する）。アイコンは JPEG・PNG・WebP の 2 MB まで（中身のバイト列で形式を確かめる）。R2 にランダムなキー（`<32 桁の 16 進>.jpg|png|webp`）で置き、キーを知らない人は辿り着けない
 
+### soko からの引き継ぎ
+
+soko を id でのログインに切り替えるとき、soko のメンバーを**同じユーザー ID のまま** id に写す（soko の視聴記録などはユーザー ID で結び付いているため）。soko のパスキーは id では使えない（rpID が違う）ので、メンバーごとの**引き継ぎリンク**で元のアカウントに入り、パスキーを作り直してもらう。
+
+```sh
+bun scripts/import-from-soko.mjs --remote                 # soko の本番 D1 を読んで、写す SQL を作る（中身を確かめる）
+bun scripts/import-from-soko.mjs --apply --remote         # id の本番 DB に写す（user・登録用の account・invites。upsert）
+bun scripts/import-from-soko.mjs --copy-avatars --remote  # アイコン画像を soko の R2 から id の R2 へ
+bun scripts/create-claim.mjs --remote                     # パスキーのない人全員の引き継ぎリンクを作る（--user <ID> で 1 人だけ）
+```
+
+- **引き継ぎリンク**: `/claim?token=<トークン>`（`domain/Member/rule.ts` の `claimUrl`）。トークンの形とハッシュは招待と同じ。有効期限は既定 14 日（`--days`）。作り直すと前の未使用のリンクは消える
+- 開いただけでは使わない（リンクのプレビューで開かれても減らない）。「引き継ぐ」を押すと `POST /api/auth/claim/redeem`（`server/http/claim-plugin.ts`）がリンクを使用済みにして、その人のセッションを作り、`/welcome` でパスキーを作る
+- 使えるのは 1 回だけで、その人がパスキーを持っていないときだけ（`redeemAccountClaim`。確かめて使用済みにするのは 1 文の SQL）。パスキーを作った後にリンクが漏れても、乗っ取りには使えない。レート制限は 1 分に 5 回
+- 写すのは `user`・登録用の `account`（`providerId = 'credential'`）・`invites`。パスキー・セッション・OAuth のトークンと同意は写さない（全員ログインし直し、MCP はつなぎ直し）。`REPLACE` ではなく upsert にしている（`REPLACE` は行を消して入れ直すので、id で作ったパスキーなどが ON DELETE CASCADE で消える）
+- soko の D1・R2 は wrangler で読む（`bunx wrangler login` しておく）
+
 ### 外部のアプリ（MCP）
 
 soko の `/api/mcp` はトークンを検証するだけのリソースサーバー。認可サーバーの場所は、soko の protected resource metadata（RFC 9728）が教える。
@@ -194,7 +213,7 @@ sequenceDiagram
     Note over S: 署名・iss・aud・typ・期限・スコープと、メンバーかどうかを確かめる
 ```
 
-- 許可の取り消しは、soko の「接続中のアプリ」の画面から、アカウントの API（`DELETE /api/account/connections/{clientId}`）で行う
+- 許可の取り消しは、ACCOUNT のポップアップの「APPS」（接続中のアプリ）から、アカウントの API（`DELETE /api/account/connections/{clientId}`）で行う
 - DCR は誰でもできるので、登録は 1 時間に 10 回まで（IP ごと）に制限する
 
 ### アカウントの API
@@ -213,8 +232,8 @@ sequenceDiagram
 | `GET /api/account/invites` | 自分が発行した招待と、あと何回発行できるか | ○ |
 | `POST /api/account/invites` | 招待を発行する（201。`token`・`days`・招待リンクの `url`）。トークンはこの応答でだけ返す | ○ |
 | `DELETE /api/account/invites/{id}` | 未使用の招待を取り消す（204） | ○ |
-| `GET /api/account/connections` | 許可している外部のアプリ | |
-| `DELETE /api/account/connections/{clientId}` | 外部のアプリへの許可を取り消す（204） | |
+| `GET /api/account/connections` | 許可している外部のアプリ | ○ |
+| `DELETE /api/account/connections/{clientId}` | 外部のアプリへの許可を取り消す（204） | ○ |
 
 - 失敗は `{ "error": "…", "message": "…" }`。トークンが無い・正しくなければ 401、スコープが足りなければ 403（Bearer のときは `WWW-Authenticate` も付ける）
 - トークンの検証（`server/http/account-token.ts`）: net 自身の JWKS で署名を確かめ、`iss`（`<net>/api/auth`）・`aud` に `<net>/api/account` を含むこと・`typ: at+jwt`・`exp`・`sub`・scope に `account` があることを見る
@@ -279,6 +298,7 @@ D1 と R2 を使う。
 | D1 `rateLimit` | レート制限の数 | better-auth |
 | D1 `invites` | 招待（トークンのハッシュ・発行した人・期限・使った人） | `db/schema.ts` |
 | D1 `outbox` | 送る前・送り直し待ちのイベント | `db/schema.ts` |
+| D1 `account_claims` | 引き継ぎリンク（トークンのハッシュ・引き継ぐ人・期限・使った日時） | `db/schema.ts` |
 | R2 | アイコン画像（`/files/avatars/<キー>` で配信） | `adapter/r2/avatar.ts` |
 
 ## 🔧 開発
@@ -362,6 +382,12 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | WF | `claimInvite` | 登録（ユーザー作成）の直前に招待を使用済みにする。同時に使っても成功は 1 回だけ |
 | WF | `linkInvitedUser` | 登録の直後に、使用済みにした招待へ作られたユーザーを結び付ける |
 | Qry | `listInvites` | 自分が発行した招待の一覧と、あと何回発行できるか |
+
+### Member / Claim（soko からの引き継ぎ）
+
+| 種類 | 名前 | 内容 |
+| :-- | :-- | :-- |
+| WF | `redeemAccountClaim` | 引き継ぎリンクを使用済みにし、引き継ぐユーザーの ID を返す。1 回だけ・パスキーのない人だけ |
 
 ### Member / Profile（プロフィール・ログイン）
 

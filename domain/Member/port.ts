@@ -60,6 +60,14 @@ export interface InviteRepositoryPort {
 
   // 招待を使ったユーザーを記録する
   setInvitedUser(hash: TokenHash, user: UserId): ResultAsync<void, AppError>;
+
+  // 引き継ぎリンク (account_claims) が使えるなら使用済み (used_at = now) にし, 引き継ぐユーザーの ID を返す. 使えなければ null.
+  // 使えるのは, 未使用で期限内で, 引き継ぐユーザーがいて, そのユーザーがまだパスキーを持っていないとき.
+  // 確認と使用済みにするのを 1 文で行う (同時に使われても, 成功するのは 1 回だけ)
+  consumeAccountClaim(
+    hash: TokenHash,
+    now: Date,
+  ): ResultAsync<UserId | null, AppError>;
 }
 
 // ----------------------------------------------------------------------------

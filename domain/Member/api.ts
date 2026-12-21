@@ -75,6 +75,23 @@ type LinkInvitedUser = (cmd: LinkInvitedUserCmd) => ResultAsync<void, AppError>;
 export type LinkInvitedUserCmd = { token: unknown; userId: string };
 
 // ----------------------------------------------------------------------------
+// Commands: 引き継ぎ (workflow/claim.ts)
+// ----------------------------------------------------------------------------
+/**
+ * RedeemAccountClaim 引き継ぎリンクを使う
+ *
+ * soko から写したメンバーが元のアカウント (同じユーザー ID) に入るためのリンク (scripts/create-claim.mjs) を使用済みにし,
+ * 引き継ぐユーザーの ID を返す. Web 層 (server/http/claim-plugin.ts) が, そのユーザーのセッションを作る.
+ * パスキーをすでに持っている人のリンクは使えない. 使えない理由は教えない (形式違い・存在しない・使用済み・期限切れは, すべて同じ ValidationError)
+ */
+type RedeemAccountClaim = (
+  cmd: RedeemAccountClaimCmd,
+) => ResultAsync<RedeemAccountClaimEvt, AppError>;
+
+export type RedeemAccountClaimCmd = { token: unknown };
+export type RedeemAccountClaimEvt = { userId: string };
+
+// ----------------------------------------------------------------------------
 // Commands: プロフィール・アイコン画像・アカウント (workflow/profile.ts・avatar.ts・account.ts)
 // ----------------------------------------------------------------------------
 /**
@@ -301,6 +318,9 @@ export interface MemberUsecase {
   checkInvite: CheckInvite;
   claimInvite: ClaimInvite;
   linkInvitedUser: LinkInvitedUser;
+
+  // Commands: 引き継ぎ
+  redeemAccountClaim: RedeemAccountClaim;
 
   // Commands: プロフィール・ログイン
   updateProfile: UpdateProfile;
