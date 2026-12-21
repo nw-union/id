@@ -5,16 +5,17 @@
 //   - 外部のアプリ（MCP のクライアント）: soko の /api/mcp を使う（MCP のスコープ）。自分でクライアントを登録する（DCR）
 // auth.ts（Void の CLI から Node で読まれる）からも使うので、Vite や Void のものを import しない
 
-/** soko の MCP のツールの権限。同意画面では videos:read だけを既定でオンにする（src/lib/client/oauth-scopes.ts） */
+/**
+ * soko の MCP のツールの権限。名前は「サービス名:read / write / admin」にそろえる。
+ * 同意画面では soko:read だけを既定でオンにする（src/lib/client/oauth-scopes.ts）
+ */
 export const MCP_SCOPES = [
   // 動画・プレイリスト・概要欄・自分の未視聴の本数を読む
-  "videos:read",
-  // 自分の視聴記録を付ける・外す
-  "watches:write",
-  // 同期するプレイリストを足す（全員のホームに影響する）
-  "playlists:write",
-  // 差分の同期を今すぐ実行する（全員に通知が飛ぶ・YouTube の割り当てを使う）
-  "sync:run",
+  "soko:read",
+  // 自分のこと（視聴記録）を書く
+  "soko:write",
+  // 全員に影響すること（同期するプレイリストを足す・新着の取り込みを今すぐ実行する）
+  "soko:admin",
 ] as const;
 
 export type McpScope = (typeof MCP_SCOPES)[number];
@@ -49,13 +50,6 @@ export const FIRST_PARTY_SCOPE = FIRST_PARTY_SCOPES.join(" ");
 
 /** 外部のアプリが自分で登録する（DCR）ときに使えるスコープ。OIDC のログインには使わせない */
 export const DCR_SCOPES = [...MCP_SCOPES, OFFLINE_ACCESS];
-
-/** 同意画面で、要求されていても既定でチェックを外すスコープ（書き込み） */
-export const WRITE_SCOPES: readonly McpScope[] = [
-  "watches:write",
-  "playlists:write",
-  "sync:run",
-];
 
 /** soko の MCP のエンドポイントのパス */
 export const MCP_PATH = "/api/mcp";

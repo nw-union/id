@@ -1,6 +1,6 @@
 <script lang="ts">
   import { authClient, isPasskeyCancelled } from "../../src/lib/client/auth-client";
-  import { knownScopes, SCOPE_LABELS, WRITE_SCOPES } from "../../src/lib/client/oauth-scopes";
+  import { knownScopes, REQUIRED_SCOPES, SCOPE_LABELS, WRITE_SCOPES } from "../../src/lib/client/oauth-scopes";
   import type { Props } from "./consent.server";
 
   let { clientName, clientUri, known, redirectHost, scopes, fresh }: Props = $props();
@@ -11,7 +11,7 @@
     Object.fromEntries(shown.map((s) => [s, !WRITE_SCOPES.has(s)])),
   );
   const selected = $derived(shown.filter((s) => checked[s]));
-  const canAccept = $derived(selected.includes("videos:read"));
+  const canAccept = $derived(selected.includes("soko:read"));
 
   let error = $state("");
   let pending = $state<"accept" | "deny" | "reauth" | null>(null);
@@ -74,7 +74,7 @@
         <input
           type="checkbox"
           bind:checked={checked[scope]}
-          disabled={scope === "videos:read" || scope === "offline_access"}
+          disabled={REQUIRED_SCOPES.has(scope)}
         />
         <span>{SCOPE_LABELS[scope]}</span>
       </label>

@@ -80,7 +80,7 @@ describe("convToConnectedAppDto", () => {
     clientId: mustVo(newOAuthClientId("client1")),
     name: "Claude",
     uri,
-    scopes: ["videos:read"],
+    scopes: ["soko:read"],
     consentedAt: new Date("2026-11-01T00:00:00Z"),
     lastUsedAt: new Date("2026-11-02T00:00:00Z"),
   });
@@ -90,7 +90,7 @@ describe("convToConnectedAppDto", () => {
       clientId: "client1",
       name: "Claude",
       uri: "https://claude.ai",
-      scopes: ["videos:read"],
+      scopes: ["soko:read"],
       consentedAt: "2026-11-01T00:00:00.000Z",
       lastUsedAt: "2026-11-02T00:00:00.000Z",
     });

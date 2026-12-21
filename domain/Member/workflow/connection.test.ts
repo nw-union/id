@@ -20,7 +20,7 @@ const APP: ConnectedApp = {
   clientId: mustVo(newOAuthClientId("client1")),
   name: "Claude",
   uri: "https://claude.ai",
-  scopes: ["videos:read", "offline_access"],
+  scopes: ["soko:read", "offline_access"],
   consentedAt: new Date("2026-11-01T00:00:00Z"),
   lastUsedAt: null,
 };
@@ -141,7 +141,7 @@ describe("listConnectedApps", () => {
           clientId: "client1",
           name: "Claude",
           uri: "https://claude.ai",
-          scopes: ["videos:read", "offline_access"],
+          scopes: ["soko:read", "offline_access"],
           consentedAt: "2026-11-01T00:00:00.000Z",
           lastUsedAt: null,
         },

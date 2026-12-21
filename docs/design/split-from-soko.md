@@ -245,7 +245,7 @@ flowchart TD
 | `/.well-known/oauth-protected-resource/api/mcp` | soko（AS は soko） | soko（`authorization_servers: ["https://net.nw-union.net/api/auth"]`） |
 | `/.well-known/oauth-authorization-server` | soko | net |
 | トークンの検証 | soko（自分の JWKS） | soko（net の JWKS。キャッシュする） |
-| スコープ（`videos:read` など） | soko の `server/mcp/scope.ts` | **リソースごとに net に登録**（7.3） |
+| スコープ | soko の `server/mcp/scope.ts`（`videos:read` など） | **リソースごとに net に登録**（7.3）。`soko:read` など |
 
 - アクセストークンは今と同じ JWT（`typ: at+jwt`）。`iss = https://net.nw-union.net/api/auth`、`aud = https://soko.nw-union.net/api/mcp`、`joined_at` クレームも今と同じ
 - 退会した人のトークンを止めるのは今と同じく soko の `getMemberStatus`（`members` にいるか）。`user.deleted` で `members` から消えれば、その時点で止まる
@@ -397,6 +397,18 @@ net からログアウトすると（`session.delete.before`）、そのセッ�
 ### 7.3 MCP のスコープをどこに置くか
 
 `videos:read` などは soko の都合なのに、トークンを出すのは net になる。net に「リソース」（`https://soko.nw-union.net/api/mcp`）と、そのリソースで使えるスコープ・同意画面の説明文を登録する（oauth-provider の `oauthResource` テーブル / 設定）。soko がスコープを足すときは net の設定も変える。頻度は低いので、まずは net の設定ファイルに書く。
+
+スコープの名前は、サービスごとに `<サービス名>:read`・`<サービス名>:write`・`<サービス名>:admin` の 3 つにそろえる（2026-12-22 に決めた）。
+
+| スコープ | できること | soko の今のスコープ |
+| :-- | :-- | :-- |
+| `soko:read` | 読む（動画・プレイリスト・概要欄・自分の未視聴の本数） | `videos:read` |
+| `soko:write` | 自分のことを書く（視聴記録） | `watches:write` |
+| `soko:admin` | 全員に影響することをする（同期するプレイリストを足す・新着の取り込みを今すぐ実行する） | `playlists:write`・`sync:run` |
+
+- `admin` は管理者だけの操作という意味ではなく、メンバーなら誰でもできる「全員に影響する操作」。同意画面ではそう説明する
+- 操作ごとの細かい許可（プレイリストの追加はよいが、同期はさせない）はできなくなるが、どちらも全員に影響する操作なので分けない
+- soko の今の MCP（soko が自分でトークンを出している）は名前を変えない。net につなぎ替えるとき（どのみち全員がつなぎ直す）に、soko の `server/mcp/scope.ts`・`server/mcp/tools.ts` もこの名前にする
 
 ### 7.4 アイコン画像
 
