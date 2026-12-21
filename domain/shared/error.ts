@@ -1,9 +1,24 @@
 /**
  * アプリケーションエラー
  *
- * 判別可能な union として定義し, `match(e).with({ type: ... }).exhaustive()` で
- * 網羅的に分岐できるようにする.
+ * `@nw-union/nw-utils/lib/err` のエラー (標準の Error を継承し, 種類を文字列リテラルの `type` で持つ) を使う.
+ * ValidationError・NotFoundError は lib/err のものをそのまま使い, ほかは `BaseError` を継承して足す.
+ * 判別共用体なので `match(e).with({ type: ... }).exhaustive()` で網羅的に分岐できる.
+ * Error なのでスタックトレースと cause (元のエラー) を持つ.
+ *
+ * 新しいエラーを足すときは, `type` をフィールドではなく文字列リテラルを返すゲッターにする
+ * (スタックトレースは super() の中で作られ, そのとき name = type を読むため).
+ * パラメータプロパティは使えない (erasableSyntaxOnly) ので, フィールドはコンストラクタで入れる.
  */
+import {
+  BaseError,
+  mergeValidationError,
+  NotFoundError,
+  ValidationError,
+} from "@nw-union/nw-utils/lib/err";
+
+export { mergeValidationError, NotFoundError, ValidationError };
+
 export type AppError =
   | ValidationError
   | NotFoundError
@@ -14,33 +29,20 @@ export type AppError =
   | ExternalError;
 
 /**
- * バリデーションエラー
- *
- * issues はフィールド名をキーにしたエラー内容
- */
-export interface ValidationError {
-  readonly type: "ValidationError";
-  readonly message: string;
-  readonly issues: Readonly<Record<string, readonly string[]>>;
-}
-
-/**
- * データが見つからなかった時のエラー
- */
-export interface NotFoundError {
-  readonly type: "NotFoundError";
-  readonly message: string;
-}
-
-/**
  * 権限が足りない時のエラー (ログインし直したばかりのセッションが必要な操作, など)
  *
  * code は画面が分岐に使う識別子 (例: SESSION_NOT_FRESH)
  */
-export interface ForbiddenError {
-  readonly type: "ForbiddenError";
-  readonly message: string;
+export class ForbiddenError extends BaseError {
+  get type() {
+    return "ForbiddenError" as const;
+  }
   readonly code?: string;
+
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
 }
 
 /**
@@ -48,102 +50,95 @@ export interface ForbiddenError {
  *
  * message はそのまま画面に出してよい文言にする
  */
-export interface ConflictError {
-  readonly type: "ConflictError";
-  readonly message: string;
+export class ConflictError extends BaseError {
+  get type() {
+    return "ConflictError" as const;
+  }
 }
 
 /**
  * データベース関連の致命的なエラー
  */
-export interface DatabaseError {
-  readonly type: "DatabaseError";
-  readonly message: string;
-  readonly cause?: unknown;
+export class DatabaseError extends BaseError {
+  get type() {
+    return "DatabaseError" as const;
+  }
 }
 
 /**
  * ストレージ (R2) 関連の致命的なエラー
  */
-export interface StorageError {
-  readonly type: "StorageError";
-  readonly message: string;
-  readonly cause?: unknown;
+export class StorageError extends BaseError {
+  get type() {
+    return "StorageError" as const;
+  }
 }
 
 /**
  * 外部のサービス (soko など, ほかのサービスの API) 関連のエラー
  */
-export interface ExternalError {
-  readonly type: "ExternalError";
-  readonly message: string;
-  readonly cause?: unknown;
+export class ExternalError extends BaseError {
+  get type() {
+    return "ExternalError" as const;
+  }
 }
+
+/**
+ * 内部のエラー (DB・ストレージ・外部サービス) かどうか. 内容は画面に出さず, ログにだけ残す
+ */
+export const isInternalError = (
+  e: AppError,
+): e is DatabaseError | StorageError | ExternalError =>
+  e.type === "DatabaseError" ||
+  e.type === "StorageError" ||
+  e.type === "ExternalError";
 
 // ----------------------------------------------------------------------------
 // Constructor
 // ----------------------------------------------------------------------------
 /**
- * スキーマの検証 (lib/vo のパーサーなど) の結果の issues から作る
+ * 入力の誤り. message は画面にそのまま出してよい文言にする
+ *
+ * details は lib/vo の newVo と同じ `フィールド名: 文言` の形
  */
-export const newValidationError = (
-  name: string,
-  issues: readonly { readonly message: string }[],
-): ValidationError => ({
-  type: "ValidationError",
-  message: `${name} is invalid`,
-  issues: { [name]: issues.map((issue) => issue.message) },
-});
-
 export const newValidationErrorWithMessage = (
   name: string,
   message: string,
-): ValidationError => ({
-  type: "ValidationError",
-  message: `${name} is invalid`,
-  issues: { [name]: [message] },
-});
+): ValidationError =>
+  new ValidationError(`${name} is invalid`, [`${name}: ${message}`]);
 
-export const mergeValidationError = (
-  es: ValidationError[],
-): ValidationError => ({
-  type: "ValidationError",
-  message: es.map((e) => e.message).join(", "),
-  // 同じフィールドのエラーは連結する
-  issues: Object.fromEntries(
-    [...new Set(es.flatMap((e) => Object.keys(e.issues)))].map((k) => [
-      k,
-      es.flatMap((e) => e.issues[k] ?? []),
-    ]),
-  ),
-});
+/**
+ * 画面に出す文言. 最初の details の文言 (`フィールド名: ` を除いたもの). details がなければ message
+ */
+export const firstDetail = (e: ValidationError): string => {
+  const detail = e.details[0];
+  if (detail === undefined) return e.message;
+  const i = detail.indexOf(": ");
+  return i === -1 ? detail : detail.slice(i + 2);
+};
 
-export const newNotFoundError = (message: string): NotFoundError => ({
-  type: "NotFoundError",
-  message,
-});
+export const newNotFoundError = (message: string): NotFoundError =>
+  new NotFoundError(message);
 
 export const newForbiddenError = (
   message: string,
   code?: string,
-): ForbiddenError => ({ type: "ForbiddenError", message, code });
+): ForbiddenError => new ForbiddenError(message, code);
 
-export const newConflictError = (message: string): ConflictError => ({
-  type: "ConflictError",
-  message,
-});
+export const newConflictError = (message: string): ConflictError =>
+  new ConflictError(message);
 
 export const newDatabaseError = (
   message: string,
   cause?: unknown,
-): DatabaseError => ({ type: "DatabaseError", message, cause });
+): DatabaseError => new DatabaseError(message, [], cause);
 
 export const newStorageError = (
   message: string,
   cause?: unknown,
-): StorageError => ({ type: "StorageError", message, cause });
+): StorageError => new StorageError(message, [], cause);
 
 export const newExternalError = (
   message: string,
   cause?: unknown,
-): ExternalError => ({ type: "ExternalError", message, cause });
+): ExternalError => new ExternalError(message, [], cause);

@@ -9,33 +9,186 @@ NWU のメンバー管理・認証（OIDC）基盤
 
 ## 🌏 URL
 
-| Name       | URL                   |
-| :--------- | :-------------------- |
-| Local      | http://localhost:5173 |
+| Name       | URL                               |
+| :--------- | :-------------------------------- |
+| Production | https://net.nw-union.workers.dev（独自のドメインは未定） |
+| Local      | http://localhost:5173             |
 
 <br />
 
 ## 🧭 役割
 
-net は NWU の IdP（OpenID Provider）と OAuth の認可サーバー。soko など NWU のサービスは、net に OIDC でログインする（RP）。
-設計は [docs/design/split-from-soko.md](./docs/design/split-from-soko.md)、soko からの移行の手順は [docs/migration-from-soko.md](./docs/migration-from-soko.md)。
+net は NWU の **ID 基盤**。OpenID Connect のプロバイダー（IdP）と OAuth 2.1 の認可サーバーを兼ね、「その人が誰か」を決めるのは net だけにする。
 
-| エンドポイント | 内容 |
+- **自社のサービス**（soko など）は、net に OIDC でログインさせてもらう側（RP）になる。ユーザー・パスキー・セッションは持たない
+- **外部のアプリ**（Claude・ChatGPT などの MCP クライアント）には、net が soko の `/api/mcp` を使うためのトークンを出す。soko はそれを検証するだけ
+- つなぎ方は標準のプロトコルだけ。どの経路も「**net が署名した JWT を、相手が net の公開鍵（JWKS）で検証する**」形にそろえている
+
+```
+             ┌─────────────────────── ブラウザ ───────────────────────┐
+             │  soko の画面                     net の画面              │
+             │  (動画・プロフィール・招待・     (ログイン・登録・パスキー・│
+             │   接続中のアプリ)                 退会・同意・移行)      │
+             └──────┬───────────────────────────────┬─────────────────┘
+                    │ Cookie(soko)                  │ Cookie(net)
+                    ▼                               ▼
+ ┌──── soko（RP ＋ MCP のリソースサーバー）┐  ┌──── net（IdP ＋ 認可サーバー）────────┐
+ │                                          │  │                                        │
+ │ /auth/login・/auth/callback ─── ① OIDC ────▶│ better-auth                            │
+ │ セッションの更新 ──────── ② リフレッシュ ──▶│   passkey・jwt・oauth-provider         │
+ │ アカウントの画面 ──────── ③ アカウント API ▶│ /api/account/*                         │
+ │ /api/mcp ◀──────────────── ④ JWKS ──────────│ /api/auth/jwks                         │
+ │ /api/net/events ◀───────── ⑤ user.deleted ──│ outbox ＋ cron で送る・送り直す        │
+ └──────────────────────────────────────────┘  └────────────────────────────────────────┘
+```
+
+Cookie はそれぞれのホストだけのもの（`Domain` 属性なし）で、親ドメイン（`.nw-union.net`）では共有しない。
+設計の全体は [docs/design/split-from-soko.md](./docs/design/split-from-soko.md)、soko からの移行の手順は [docs/migration-from-soko.md](./docs/migration-from-soko.md)。
+
+<br />
+
+## ✨ 機能
+
+### メンバーが使う画面
+
+net の画面は、**net のページでしかできないもの**だけにしている（パスキーは net のホスト名に結び付くので、作るのも使うのも net のページになる）。プロフィールの編集・招待コードの発行・接続中のアプリは、soko の画面からアカウントの API で扱う。
+
+| 画面 | 内容 | ログイン |
+| :-- | :-- | :-- |
+| `/` | トップ。にゅーチャン（赤い猫のおばけ）が夜のベンチでしゃべって眠り、歩いて次のベンチへ行くアニメーション（`src/lib/pixel-dog/`）。タップで跳ね、NWU の色が変わる。ABOUT で説明を出す。ログイン前は LOGIN、ログイン後は ACCOUNT のボタン | 不要 |
+| `/login` | パスキーでログインする。「招待コードをお持ちの方」から招待コードで登録する（招待リンク `/login?invite=…` なら、最初から登録の欄を開く） | 不要 |
+| `/welcome` | 登録の直後に、名前を決めて最初のパスキーを作る。作るまでほかの画面には出られない | 要る |
+| `/account` | アカウント。アイコン・名前・イメージカラーの表示、パスキーの一覧・追加・削除、ログアウト、退会、net でログインするサービス（soko）へのリンク | 要る |
+| `/oauth/consent` | 外部のアプリ（MCP クライアント）への許可。スコープごとに選べ、書き込みのスコープは最初はオフ | 要る（ログインし直したばかり） |
+| `/migrate` | soko からの移行。soko の「net に移る」から来て、移行コードでログインし、net のパスキーを作る | 不要 |
+| `/admin/clients` | 管理者が、自社のサービスを OIDC のクライアントとして登録する | 管理者（ログインし直したばかり） |
+
+### サービスとアプリに提供するもの
+
+| 機能 | 内容 |
 | :-- | :-- |
-| `/.well-known/openid-configuration` | OIDC の Discovery |
-| `/.well-known/oauth-authorization-server` | OAuth の認可サーバーのメタデータ（MCP のクライアント用） |
-| `/api/auth/oauth2/*` | authorize・token・userinfo・end-session・DCR（better-auth の oauth-provider） |
-| `/api/auth/jwks` | ID トークン・アクセストークンの公開鍵 |
-| `/api/auth/migrate/redeem` | soko からの移行。soko が発行した移行コードでログインする |
-| `/api/events/jwks` | イベント（Security Event Token）の署名の公開鍵 |
-| `/api/account/*` | アカウントの API。自社のサービスのサーバーが、ログインで受け取ったアクセストークン（`aud = <net>/api/account`・scope `account`）で呼ぶ（設計の 4.6） |
-| `/admin/clients`・`/api/admin/clients` | 自社のサービスをクライアントとして登録する（管理者のパスキーでのログインし直しと `ADMIN_TOKEN`） |
+| OIDC のプロバイダー | 自社のサービスのログイン。認可コード＋PKCE。ID トークン・userinfo・RP-Initiated Logout（`end_session_endpoint`） |
+| OAuth 2.1 の認可サーバー | MCP クライアントの動的登録（DCR）・同意・トークンの発行。soko の `/api/mcp` 用のトークンを出す |
+| アカウントの API | 自社のサービスのサーバーから、プロフィール・アイコン・招待・接続中のアプリを読み書きする（下の「アカウントの API」） |
+| 退会のイベント | 退会を、署名付きの Security Event Token で自社のサービスに知らせる。届くまで送り直す |
+| アイコン画像の配信 | `/files/avatars/<キー>`。ほかのサービスの画面からも読む |
 
-トップ（`/`）は、にゅーチャンのアニメーションのページ（ログイン前でも見られる。`src/lib/pixel-dog/`）。アカウントのページは `/account`。
+<br />
 
-net の画面は、net のページでしかできないもの（ログイン・招待コードでの登録・パスキーの追加と削除・退会・外部のアプリの同意・soko からの移行）だけ。プロフィールの編集・招待コードの発行・接続中のアプリは、soko の画面からアカウントの API で扱う。
+## 🏗 設計
+
+### トークンを受け取る 2 種類のクライアント
+
+同じ認可サーバーからトークンを出すが、**スコープとリソース（RFC 8707 の `aud`）を分けて**、お互いの権限を越えられないようにしている（`server/oauth/scope.ts`）。
+
+| | 自社のサービス（soko など） | 外部のアプリ（MCP クライアント） |
+| :-- | :-- | :-- |
+| 登録 | 管理者が `/admin/clients` で登録する。持ち主は NWU（`referenceId = "nwu"`。人に結び付けないので、登録した人が退会しても消えない） | 動的登録（DCR）。認証なしで誰でも登録できる。PKCE 必須 |
+| 種類 | confidential（`client_secret_basic`） | public・ネイティブ（ループバックのコールバックも可） |
+| スコープ | `openid` `profile` `offline_access` `account` | `videos:read` `watches:write` `playlists:write` `sync:run` `offline_access` |
+| 宛先（`aud`） | `<net>/api/account` | `<soko>/api/mcp` |
+| 同意画面 | 出さない（`skip_consent`） | net の `/oauth/consent`。書き込みのスコープは最初はオフ |
+
+- グラントは `authorization_code` と `refresh_token` だけ（`client_credentials` は使わない）
+- 外部のアプリは `account` スコープを要求できない。DCR で許すスコープに入れず、リソースも登録のときに結び付けたクライアントにしか出さない（`enforcePerClientResources`）ので、二重に締め出される
+- リダイレクト先は、登録どおりであることに加えて許可リストで絞る（`server/oauth/redirect.ts`）: 自社のサービスの origin（`SOKO_ORIGIN`）、`claude.ai`・`claude.com`・`chatgpt.com`・`chat.openai.com`、Muse の固定の URL、HTTP のループバック。認証情報やフラグメントの付いた URL は拒否する
+
+### ログイン（自社のサービス）
+
+soko などは事前登録の confidential クライアントとして、OIDC の認可コードフローで net にログインする。トークンの交換はサーバー間で行い、ブラウザにはトークンを渡さない。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as ブラウザ
+    participant S as soko
+    participant N as net
+
+    B->>S: GET /（未ログイン）
+    S-->>B: 302 net の authorize（state・nonce・PKCE）
+    B->>N: /api/auth/oauth2/authorize?scope=openid profile offline_access account&resource=<net>/api/account
+    opt net に未ログイン
+        N-->>B: /login（パスキー）
+    end
+    opt パスキーをまだ作っていない
+        N-->>B: /welcome（作ったら authorize に戻す）
+    end
+    N-->>B: 302 soko の /auth/callback?code&state（skip_consent）
+    B->>S: /auth/callback
+    S->>N: token（client_secret ＋ PKCE）
+    N-->>S: id_token・access_token・refresh_token
+    S-->>B: 302 /（soko のセッションの Cookie）
+```
+
+- **ID トークンと userinfo** には、`profile` スコープのとき独自のクレームを入れる: `name`・`picture`（net の絶対 URL）・`color`・`joined_at`。サービスは ID トークンだけで画面を表示できる。`email` は登録のための使い捨ての値なので要求しない
+- **アクセストークン**は `aud = <net>/api/account` の JWT（`typ: at+jwt`）で、アカウントの API を呼ぶのに使う
+- パスキーを作っていない人は、authorize を完了させずに `/welcome` に回す（`auth.ts` の `hooks.before`）。サービス側はパスキーの有無を気にしなくてよい
+
+### トークンと鍵
+
+| もの | 寿命・決まり |
+| :-- | :-- |
+| アクセストークン | 1 時間。JWT（`typ: at+jwt`）。`joined_at` クレーム付き（soko が DB を引かずにホームの New を決めるため） |
+| リフレッシュトークン | 30 日。使うたびに作り直す（ローテーション） |
+| 署名の鍵（ID トークン・アクセストークン） | better-auth の jwt プラグイン。DB（`jwks`）に暗号化して保存。30 日ごとに作り直し、古い鍵も 7 日は検証に使える。公開鍵は `/api/auth/jwks` |
+| イベントの署名の鍵 | ES256。env `EVENT_SIGNING_KEY`（`bun scripts/generate-event-key.mjs` で作る）。公開鍵は `/api/events/jwks`。再送の cron から使えることと、ID トークンの鍵と用途を分けるため、別にしている |
+| net のセッションの Cookie キャッシュ | 5 分。この間はページを開くたびに DB を読まない。代わりに、別の端末でのログアウトや退会が効くまで最大 5 分遅れる |
+
+### 登録とパスキー
+
+登録は**招待制**、ログインは**パスキーだけ**。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as ブラウザ
+    participant N as net
+
+    Note over B: メンバーが soko の画面で招待を発行し、リンクを渡す
+    B->>N: /login?invite=… で招待コードを入れる
+    B->>N: POST /api/invite/start
+    Note over N: checkInvite で確かめ、短命（15 分）の HttpOnly Cookie に入れる
+    B->>N: sign-up（使い捨ての <UUID>@nwu.invalid ＋ ランダムなパスワード）
+    Note over N: user.create.before: validateSignUp → claimInvite（同時に使っても成功は 1 回）<br/>after: linkInvitedUser・招待の Cookie を消す
+    N-->>B: /welcome（名前を決めて、パスキーを作るまで出られない）
+    Note over N: パスキーを作ったことを、署名付きの Cookie に 30 日覚える（次から DB に聞かない）
+```
+
+- **招待コード**: 31 文字（紛らわしい文字を除いた英大文字と数字）から 16 文字。`XXXX-XXXX-XXXX-XXXX` で見せ、DB にはハッシュだけを置く。有効期限は 7 日。1 人が発行できるのは 3 回（`user.inviteLimit`。増やすときは DB を直接変える）。未使用なら取り消せて、枠が戻る
+- **メール＋パスワード**はユーザーを作るためだけに使う。パスワードはブラウザが捨てるランダムな値で、誰も知らない。`/sign-in/email`・パスワードの変更とリセット・メールの確認などのエンドポイントは閉じている（`disabledPaths`）
+- **パスキー**は、端末の本人確認（生体認証・PIN。`userVerification: required`）と、発見可能なクレデンシャル（`residentKey: required`）を必須にする。ユーザー名を入れずにログインでき、端末を持っているだけでは通らない。rpID は net のホスト名
+- **ログインし直したばかりのセッション**（10 分以内。`FRESH_AGE_SECONDS`）でだけ、パスキーの追加・削除、退会、外部のアプリへの許可、サービスの登録ができる。セッションが盗まれても、パスキーを差し替えて乗っ取られないように
+- **最後のパスキー**は、画面だけでなくサーバー側でも削除させない（ログインの手段がなくなるため）
+- **プロフィール**: 名前は前後の空白を除いて 1〜30 文字。イメージカラーは `#rrggbb` だけ（style に埋め込むので、検証を通った値だけを保存する）。アイコンは JPEG・PNG・WebP の 2 MB まで（中身のバイト列で形式を確かめる）。R2 にランダムなキー（`<32 桁の 16 進>.jpg|png|webp`）で置き、キーを知らない人は辿り着けない
+
+### 外部のアプリ（MCP）
+
+soko の `/api/mcp` はトークンを検証するだけのリソースサーバー。認可サーバーの場所は、soko の protected resource metadata（RFC 9728）が教える。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as MCP クライアント
+    participant S as soko
+    participant N as net
+
+    A->>S: /.well-known/oauth-protected-resource/api/mcp
+    S-->>A: authorization_servers: <net>/api/auth
+    A->>N: メタデータ（/.well-known/oauth-authorization-server）→ DCR で登録
+    A->>N: authorize（PKCE）→ /oauth/consent
+    Note over N: ログインし直したばかりのセッションだけが許可できる<br/>書き込みのスコープは最初はオフ
+    N-->>A: アクセストークン（iss = <net>/api/auth・aud = <soko>/api/mcp）
+    A->>S: /api/mcp（Bearer）
+    S->>N: JWKS（キャッシュする）
+    Note over S: 署名・iss・aud・typ・期限・スコープと、メンバーかどうかを確かめる
+```
+
+- 許可の取り消しは、soko の「接続中のアプリ」の画面から、アカウントの API（`DELETE /api/account/connections/{clientId}`）で行う
+- DCR は誰でもできるので、登録は 1 時間に 10 回まで（IP ごと）に制限する
 
 ### アカウントの API
+
+自社のサービスのサーバーが、ログインで受け取ったアクセストークン（`aud = <net>/api/account`・scope `account`）で呼ぶ。ブラウザからは呼ばない（サービスのサーバーが取り次ぐ BFF の形なので、CORS も要らない）。
 
 すべて `Authorization: Bearer <アクセストークン>`。失敗は `{ "error": "…", "message": "…" }`（401・403 は `WWW-Authenticate` も付ける）。
 
@@ -50,6 +203,96 @@ net の画面は、net のページでしかできないもの（ログイン・
 | `DELETE /api/account/invites/{id}` | 未使用の招待を取り消す（204） |
 | `GET /api/account/connections` | 許可している外部のアプリ |
 | `DELETE /api/account/connections/{clientId}` | 外部のアプリへの許可を取り消す（204） |
+
+- 検証（`server/http/account-token.ts`）: net 自身の JWKS で署名を確かめ、`iss`（`<net>/api/auth`）・`aud` に `<net>/api/account` を含むこと・`typ: at+jwt`・`exp`・`sub`・scope に `account` があることを見る。トークンが無い・正しくなければ 401、スコープが足りなければ 403。Cookie のセッションは見ない
+- 招待の発行の応答には、招待リンク（net の `/login?invite=…`）も `url` に入れて返す。呼ぶ側は net の URL の形を知らなくてよい
+- パスキーの追加・削除と退会は API にしない。本人確認（パスキーの操作）が要るので、サービスからは net の `/account` へのリンクにする
+- net でログアウトしても、出したアクセストークンは期限（最長 1 時間）まで使える。変えられるのはプロフィールなどだけなので許容している
+
+### ログアウトと退会の伝わり方
+
+| 起きたこと | net がすること | サービスへの伝わり方 |
+| :-- | :-- | :-- |
+| net でログアウト | そのセッションで自社のサービスに出したリフレッシュトークンを消す（`session.delete.before` → `revokeSessionGrants`）。外部のアプリへの許可は残す | サービスの次のリフレッシュが断られ、ログアウトになる |
+| プロフィールの変更 | ユーザーを更新する | 次のリフレッシュ（新しい ID トークン）で伝わる。サービスの画面で変えたときは、アカウントの API の応答で即座に反映できる |
+| 退会 | パスキー・セッション・OAuth のトークンはユーザーと一緒に消える。outbox に `user.deleted` を積んでから、アイコン画像と未使用の招待を消し、イベントを送る（`server/process/policy.ts`） | `user.deleted` のイベント。サービスはその人のデータとセッションを消す |
+
+イベントは**退会（`user.deleted`）の 1 種類だけ**。ほかの変化はリフレッシュで伝わるので、イベントにしない。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as ブラウザ
+    participant N as net
+    participant S as soko
+
+    B->>N: 退会（ログインし直したばかりのセッションで）
+    Note over N: afterDelete → onUserDeleted<br/>先に outbox に積み、アイコン・未使用の招待を消す
+    N->>S: POST <events_uri>（application/secevent+jwt）
+    Note over S: typ・iss・aud・署名を /api/events/jwks で確かめ、jti で重複を捨てる<br/>その人のデータとセッションを消す
+    opt 2xx 以外・届かない
+        Note over N: cron（5 分ごと）が送り直す。1 分から倍々（最長 6 時間）、14 回で諦める
+    end
+```
+
+- 形式は Security Event Token（RFC 8417）の Push（RFC 8935）。ヘッダーは `typ: secevent+jwt`・`alg: ES256`・`kid`。クレームは `iss`（`NET_ORIGIN`）・`aud`（client_id）・`sub`・`jti`・`iat` と、`events: {"<net>/events/user.deleted": {"subject": {"format": "opaque", "id": "<ユーザー ID>"}}}`
+- 送り先は、登録したクライアントの `metadata.events_uri`（soko なら `/api/net/events`）。受け取るのは `skip_consent` の自社のクライアントだけ
+- outbox に積んでから送るので、送るときに失敗しても消えない。受け取る側は、何度届いても同じ結果になる（冪等な）ように作る
+
+### 守り
+
+| 脅威 | 対策 | 場所 |
+| :-- | :-- | :-- |
+| セッションを盗まれてパスキーを差し替えられる | パスキーの追加・削除と退会は、ログインし直したばかり（10 分以内）のセッションだけ | `auth.ts` の `freshAge`・`hooks.before` |
+| ログインの手段がなくなる | 最後のパスキーはサーバー側でも削除させない | `checkPasskeyDeletion` |
+| パスキーのないまま、ほかのサービスに入る | authorize を止めて `/welcome` へ回す | `auth.ts` の `hooks.before` |
+| ログインせずにページを見る | トップ・ログイン・登録・移行・同意・API・メタデータ・アイコン以外の `GET` のページは `/login` へ | `middleware/01.auth.ts` |
+| 自社のクライアントを勝手に登録される（同意なしでログインさせられる） | `ADMIN_TOKEN`（定数時間で比べる）と、管理者（`ADMIN_USER_IDS`）がログインし直したばかりのセッションの両方が要る。どちらかが未設定なら誰も登録できない | `server/http/admin-token.ts` |
+| 認可コードを知らないサイトに渡す | リダイレクト先の許可リスト | `server/oauth/redirect.ts` |
+| 表示する値への注入 | 色・画像は検証してから style・src に埋め込む | `getDisplayUser`・`validateProfileUpdate` |
+| 総当たり | レート制限を DB で数える（Worker のインスタンスをまたいでも効く）。パスキーのログインは 1 分に 10〜20 回、登録は 1 時間に 10 回、DCR は 1 時間に 10 回、移行コードは 1 分に 5 回 | `auth.ts` の `rateLimit`・`migration-plugin.ts` |
+| クリックジャッキング・XSS など | CSP（本番だけ）・`X-Frame-Options: DENY`・HSTS など | `middleware/00.security-headers.ts` |
+
+### データ
+
+D1 と R2 を使う。
+
+| 置き場所 | もの | 作るところ |
+| :-- | :-- | :-- |
+| D1 `user`・`passkey`・`session`・`account`・`verification` | ユーザー（名前・イメージカラー・アイコンのパス・発行できる招待の数）・パスキー・セッション・登録用の email/password の行 | better-auth（`auth.ts`） |
+| D1 `jwks` | ID トークン・アクセストークンの署名の鍵（暗号化して保存） | better-auth の jwt プラグイン |
+| D1 `oauthClient`・`oauthAccessToken`・`oauthRefreshToken`・`oauthConsent` など | OAuth のクライアント・トークン・同意 | better-auth の oauth-provider |
+| D1 `rateLimit` | レート制限の数 | better-auth |
+| D1 `invites` | 招待（トークンのハッシュ・発行した人・期限・使った人） | `db/schema.ts` |
+| D1 `outbox` | 送る前・送り直し待ちのイベント | `db/schema.ts` |
+| R2 | アイコン画像（`/files/avatars/<キー>` で配信） | `adapter/r2/avatar.ts` |
+
+### soko からの移行
+
+パスキーは rpID（ホスト名）に結び付いていて、soko で作ったパスキーは net では使えない。そのため、**全員に net でパスキーを作り直してもらう**。
+
+1. soko の D1 から net の D1 へ、ユーザー・招待を写す（ユーザー ID はそのまま。`scripts/import-from-soko.mjs`）。パスキーは写さない
+2. soko の「net に移る」（ログインし直したばかりのときだけ押せる）が、1 回だけ使える短命の移行コードを作って net の `/migrate` へ送る
+3. net はコードを soko に確かめてもらい（`SOKO_MIGRATION_URL`・`SOKO_MIGRATION_TOKEN`）、写してあるユーザーならセッションを作る
+4. そのままパスキーを作ってもらう
+
+切り替えると、soko のログイン中のセッション（全員ログインし直し）と MCP の接続（発行者が変わるので、つなぎ直し）は使えなくなる。手順は [docs/migration-from-soko.md](./docs/migration-from-soko.md)。
+
+<br />
+
+## 🔧 開発
+
+```sh
+bun install
+bun run dev        # http://localhost:5173
+bun run check      # フォーマット・lint・型チェック・テスト
+bun run build
+bun run deploy     # Cloudflare Workers（nw-union のアカウント）に出す
+```
+
+- ローカルで登録を試すときは、`bun scripts/create-invite.mjs` で招待コードを作って、`/login` の「招待コードをお持ちの方」に入れる（`--remote` で本番の DB）
+- DB のスキーマ（`db/schema.ts`）を変えたら `bunx void db generate` でマイグレーションを作る
+- コードの書き方（Functional DDD の層と、守ること）は [AGENTS.md](./AGENTS.md)
 
 ### 環境変数
 

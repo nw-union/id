@@ -36,7 +36,7 @@ export const invalidMigrationCode = (): ValidationError =>
 export const validateMigrationCode = (
   raw: unknown,
 ): Result<MigrationCode, ValidationError> =>
-  rslt.pipe(newMigrationCode(raw, "code"), rslt.mapErr(invalidMigrationCode));
+  rslt.pipe(newMigrationCode(raw), rslt.mapErr(invalidMigrationCode));
 
 /**
  * soko の答えを確かめる. 使えないコード (null) は ValidationError

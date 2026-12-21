@@ -72,7 +72,7 @@ export const validateToken = (
   raw: unknown,
 ): Result<InviteToken, ValidationError> =>
   rslt.pipe(
-    newInviteToken(normalizeToken(typeof raw === "string" ? raw : ""), "token"),
+    newInviteToken(normalizeToken(typeof raw === "string" ? raw : "")),
     rslt.mapErr(invalidInvite),
   );
 
@@ -83,7 +83,7 @@ export const validateInviteId = (
   raw: unknown,
 ): Result<InviteId, ValidationError> =>
   rslt.pipe(
-    newInviteId(raw, "id"),
+    newInviteId(raw),
     rslt.mapErr(() =>
       newValidationErrorWithMessage("id", "id が正しくありません"),
     ),

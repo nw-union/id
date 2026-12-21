@@ -1,13 +1,6 @@
 import { match } from "@nw-union/nw-utils/lib/match";
-import { type InferVo, v } from "@nw-union/nw-utils/lib/vo";
-import {
-  check,
-  mustVo,
-  newVo,
-  safeInteger,
-  toNumber,
-  trim,
-} from "../shared/vo.ts";
+import { type InferVo, newVo, v } from "@nw-union/nw-utils/lib/vo";
+import { check, mustVo, safeInteger, toNumber, trim } from "../shared/vo.ts";
 import { AVATAR_PREFIX, isAvatarKey, isHexColor, NAME_MAX } from "./rule.ts";
 
 // ----------------------------------------------------------------------------

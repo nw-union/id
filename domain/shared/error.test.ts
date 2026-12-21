@@ -1,80 +1,134 @@
 import { describe, expect, it } from "bun:test";
 import { match } from "@nw-union/nw-utils/lib/match";
-import { type Schema, v } from "@nw-union/nw-utils/lib/vo";
+import { newVo, v } from "@nw-union/nw-utils/lib/vo";
+import { unwrapErr } from "../../lib/rslt-test.ts";
 import {
+  type AppError,
+  firstDetail,
+  isInternalError,
   mergeValidationError,
-  newValidationError,
+  newConflictError,
+  newDatabaseError,
+  newExternalError,
+  newForbiddenError,
+  newNotFoundError,
+  newStorageError,
   newValidationErrorWithMessage,
+  ValidationError,
 } from "./error.ts";
 
-const issuesOf = <T>(schema: Schema<T>, src: unknown) =>
-  match(schema(src))
-    .ok(() => {
-      throw new Error("schema must fail");
-    })
-    .err((issue) => [issue])
-    .exhaustive();
-
-describe("newValidationError", () => {
-  it("フィールド名をキーにしたエラー内容を持つ", () => {
-    // Arrange:
-    const e = issuesOf(v.chain(v.string, v.minLength(1)), "");
-
+describe("エラー", () => {
+  it("標準の Error で, type・name・message を持つ", () => {
     // Act:
-    const actual = newValidationError("name", e);
+    const actual = newForbiddenError(
+      "Session is not fresh",
+      "SESSION_NOT_FRESH",
+    );
 
     // Assert:
-    expect(actual.type).toBe("ValidationError");
-    expect(Object.keys(actual.issues)).toEqual(["name"]);
-    expect(actual.issues.name.length).toBe(1);
+    expect(actual).toBeInstanceOf(Error);
+    expect(actual.type).toBe("ForbiddenError");
+    expect(actual.name).toBe("ForbiddenError");
+    expect(actual.message).toBe("Session is not fresh");
+    expect(actual.code).toBe("SESSION_NOT_FRESH");
+    expect(actual.stack).toContain("ForbiddenError: Session is not fresh");
+  });
+
+  it("内部のエラーは cause に元の例外を持つ", () => {
+    // Arrange:
+    const cause = new Error("D1_ERROR");
+
+    // Act:
+    const actual = newDatabaseError("failed to insert", cause);
+
+    // Assert:
+    expect(actual.type).toBe("DatabaseError");
+    expect(actual.cause).toBe(cause);
+  });
+
+  it("type で網羅的に分岐できる", () => {
+    const status = (e: AppError) =>
+      match(e)
+        .with({ type: "ValidationError" }, () => 400)
+        .with({ type: "NotFoundError" }, () => 404)
+        .with({ type: "ForbiddenError" }, () => 403)
+        .with({ type: "ConflictError" }, () => 409)
+        .with({ type: "DatabaseError" }, () => 500)
+        .with({ type: "StorageError" }, () => 500)
+        .with({ type: "ExternalError" }, () => 502)
+        .exhaustive();
+
+    expect(status(newValidationErrorWithMessage("name", "x"))).toBe(400);
+    expect(status(newNotFoundError("x"))).toBe(404);
+    expect(status(newForbiddenError("x"))).toBe(403);
+    expect(status(newConflictError("x"))).toBe(409);
+    expect(status(newDatabaseError("x"))).toBe(500);
+    expect(status(newStorageError("x"))).toBe(500);
+    expect(status(newExternalError("x"))).toBe(502);
+  });
+});
+
+describe("isInternalError", () => {
+  it("DB・ストレージ・外部サービスのエラーだけ true", () => {
+    expect(isInternalError(newDatabaseError("x"))).toBeTrue();
+    expect(isInternalError(newStorageError("x"))).toBeTrue();
+    expect(isInternalError(newExternalError("x"))).toBeTrue();
+    expect(
+      isInternalError(newValidationErrorWithMessage("a", "x")),
+    ).toBeFalse();
+    expect(isInternalError(newNotFoundError("x"))).toBeFalse();
+    expect(isInternalError(newForbiddenError("x"))).toBeFalse();
+    expect(isInternalError(newConflictError("x"))).toBeFalse();
   });
 });
 
 describe("newValidationErrorWithMessage", () => {
-  it("指定した文言をそのままエラー内容にする", () => {
+  it("details を lib/vo と同じ「フィールド名: 文言」の形にする", () => {
     // Act:
     const actual = newValidationErrorWithMessage("color", "形式が違います");
 
     // Assert:
-    expect(actual.issues).toEqual({ color: ["形式が違います"] });
+    expect(actual).toBeInstanceOf(ValidationError);
+    expect(actual.details).toEqual(["color: 形式が違います"]);
+  });
+});
+
+describe("firstDetail", () => {
+  it("最初の details から, フィールド名を除いた文言を返す", () => {
+    // Arrange:
+    const e = mergeValidationError([
+      newValidationErrorWithMessage("name", "名前を入力してください"),
+      newValidationErrorWithMessage("color", "形式が違います"),
+    ]);
+
+    // Act & Assert:
+    expect(firstDetail(e)).toBe("名前を入力してください");
+  });
+
+  it("lib/vo の newVo のエラーからも文言を取り出せる", () => {
+    // Arrange:
+    const e = unwrapErr(newVo("Name", v.chain(v.string, v.minLength(1)))(""));
+
+    // Act & Assert:
+    expect(firstDetail(e)).toStartWith("Invalid length");
+  });
+
+  it("details がなければ message を返す", () => {
+    expect(firstDetail(new ValidationError("bad request"))).toBe("bad request");
   });
 });
 
 describe("mergeValidationError", () => {
-  it("複数のエラーのフィールドを 1 つにまとめる", () => {
-    // Arrange:
-    const e1 = newValidationError(
-      "name",
-      issuesOf(v.chain(v.string, v.minLength(1)), ""),
-    );
-    const e2 = newValidationError(
-      "color",
-      issuesOf(v.chain(v.string, v.minLength(1)), ""),
-    );
-
+  it("複数のエラーの details を順に連結する", () => {
     // Act:
-    const actual = mergeValidationError([e1, e2]);
+    const actual = mergeValidationError([
+      newValidationErrorWithMessage("name", "a"),
+      newValidationErrorWithMessage("color", "b"),
+      newValidationErrorWithMessage("name", "c"),
+    ]);
 
     // Assert:
     expect(actual.type).toBe("ValidationError");
-    expect(Object.keys(actual.issues).sort()).toEqual(["color", "name"]);
-  });
-
-  it("同じフィールドのエラーは連結する", () => {
-    // Arrange:
-    const e1 = newValidationError(
-      "name",
-      issuesOf(v.chain(v.string, v.minLength(1)), ""),
-    );
-    const e2 = newValidationError(
-      "name",
-      issuesOf(v.chain(v.string, v.maxLength(0)), "a"),
-    );
-
-    // Act:
-    const actual = mergeValidationError([e1, e2]);
-
-    // Assert:
-    expect(actual.issues.name.length).toBe(2);
+    expect(actual.details).toEqual(["name: a", "color: b", "name: c"]);
   });
 });

@@ -9,53 +9,14 @@ import { err, ok, type Result } from "@nw-union/nw-utils/lib/rslt";
 import {
   type InferVo,
   type Issue,
+  newVo,
   type Parser,
-  type Schema,
-  type Vo,
   v,
 } from "@nw-union/nw-utils/lib/vo";
-import { newValidationError, type ValidationError } from "./error.ts";
+import type { ValidationError } from "./error.ts";
 
-/**
- * newVo は, Value Object を生成する関数を作るためのヘルパー関数
- *
- * `@nw-union/nw-utils/lib/vo` の `newVo` は nw-utils の ValidationError を返すので使わず,
- * パーサー (`v.*`) と型だけを借りて, ドメインの ValidationError を返す
- *
- * @param type VO の型名. brand 名と, エラーのフィールド名の既定値になる
- * @param schema パーサー (`v.string` などの型チェックで始まるもの)
- *
- * @example
- * ```typescript
- * export const newInviteId = newVo("InviteId", v.chain(toNumber, v.number, safeInteger));
- * export type InviteId = InferVo<typeof newInviteId>;
- *
- * newInviteId(str); // VO の生成
- * newInviteId(str, "id"); // エラーのフィールド名を id にする場合
- * ```
- */
-export const newVo =
-  <B extends string, O>(type: B, schema: Schema<O>) =>
-  (src: unknown, name?: string): Result<Vo<O, B>, ValidationError> =>
-    match(schema(src))
-      .ok((output) => ok(output as Vo<O, B>))
-      .err((issue) => err(newValidationError(name || type, [issue])))
-      .exhaustive();
-
-/**
- * newVoOrNone は, Value Object を生成する関数を作るためのヘルパー関数
- *
- * 入力が null / undefined / 空文字のときは null. それ以外は `newVo` と同じ
- *
- * @param type VO の型名
- * @param schema パーサー
- */
-export const newVoOrNone =
-  <B extends string, O>(type: B, schema: Schema<O>) =>
-  (src: unknown, name?: string): Result<Vo<O, B> | null, ValidationError> =>
-    src === null || src === undefined || src === ""
-      ? ok(null)
-      : newVo(type, schema)(src, name);
+// VO を作る関数は lib/vo の newVo を使う (失敗は lib/err の ValidationError).
+// エラーのフィールド名を変えるときは rslt.mapErr(withName("name")) を使う
 
 /**
  * 内部で作った値を VO にする. 検証に通らなければ例外 (プログラムの誤り)
@@ -64,7 +25,7 @@ export const mustVo = <T>(r: Result<T, ValidationError>): T =>
   match(r)
     .ok((value) => value)
     .err((e) => {
-      throw new Error(e.message);
+      throw e;
     })
     .exhaustive();
 

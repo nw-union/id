@@ -80,7 +80,7 @@ describe("logAppError", () => {
     });
   });
 
-  it("元の例外が Error でなくても, 文字列にして付ける (console では スタックに出る)", () => {
+  it("元の例外が Error でなくても, 文字列にして details に付ける", () => {
     // Act:
     logAppError(
       newLogger("console"),
@@ -90,7 +90,10 @@ describe("logAppError", () => {
     // Assert:
     const text = lines.join("\n");
     expect(text).toContain("ExternalError: YouTube API に失敗しました");
-    expect(text).toContain("Caused by: Error: 403 Forbidden");
+    expect(text).toContain("cause: 403 Forbidden");
+    expect(text).toContain(
+      "Caused by: ExternalError: YouTube API に失敗しました",
+    );
   });
 
   it("元の例外がなくても, ログを出せる", () => {

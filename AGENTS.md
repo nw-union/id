@@ -67,7 +67,7 @@ usecase → workflow/* → api・converter・type・vo・port → shared → lib
   - 相対 import に必ず `.ts` を付ける（拡張子なしは解決できない。Biome で強制している）
   - `@schema` などの Vite のエイリアスを使わない。`db/schema.ts` は相対パスで読む（Biome で禁止している）
   - 型だけの import は `import type` にし、enum など型を消すだけで動かない構文を使わない（`verbatimModuleSyntax`・`erasableSyntaxOnly`）
-- 入力の検証（VO のスキーマ）は `@nw-union/nw-utils/lib/vo` のパーサー（`v.chain(v.string, ...)`）で書き、`domain/shared/vo.ts` の `newVo("型名", schema)`・`newVoOrNone` で VO を作る関数にする。VO の型は `InferVo<typeof newXxx>` で取り出す。lib/vo にないもの（`check`・`trim`・`safeInteger`・`toNumber`）と、内部で作った値を VO にする `mustVo` は `domain/shared/vo.ts` にある（lib/vo の `newVo` と `lib/valibot` の `newType` は nw-utils のエラーを返すので使わない）。文字数の上限は、ユーザーが入力するものはコードポイントで数える（`v.maxLength` は UTF-16 の長さで数える）
+- 入力の検証（VO のスキーマ）は `@nw-union/nw-utils/lib/vo` のパーサー（`v.chain(v.string, ...)`）で書き、lib/vo の `newVo("型名", schema)` で VO を作る関数にする（失敗は lib/err の `ValidationError`。フィールド名を変えるときは `rslt.mapErr(withName("name"))`。任意項目は `v.emptyAsNull`）。VO の型は `InferVo<typeof newXxx>` で取り出す。lib/vo にないもの（`check`・`trim`・`safeInteger`・`toNumber`）と、内部で作った値を VO にする `mustVo` は `domain/shared/vo.ts` にある（`lib/valibot` の `newType` はルートのエラーを返すので使わない）。文字数の上限は、ユーザーが入力するものはコードポイントで数える（`v.maxLength` は UTF-16 の長さで数える）
 - ブラウザからも使う関数は、アプリに依存しないものなら `lib/` に置く。アプリの決まりごと（名前の上限など）でブラウザからも使うものは、いまは `domain/Member/rule.ts` に置いている（lib/vo・VO・`shared/error.ts` を import しない。Biome で禁止している）。VO を import すると、スキーマや Result（`@nw-union/nw-utils/lib/rslt`）などがクライアントのバンドルに入る
 - 確認と書き込みを 1 文で行う必要がある操作（招待の発行と消費、など）は、Port の 1 メソッドにして、その契約をコメントに書く
 - drizzle の `db.batch` は `db.run(sql)` を受け付けない。複数の文は 1 つずつ実行する
@@ -75,7 +75,10 @@ usecase → workflow/* → api・converter・type・vo・port → shared → lib
 - ログは `server/log/log.ts` の `log()`（`@nw-union/nw-utils` の `Logger`）から出す。`console.*` を直接使わない。出力先と最小レベルは環境変数 `LOG_ADAPTER`（json / console）と `LOG_LEVEL`。DB・ストレージ・外部サービスのエラーは `logAppError`（`server/log/logger.ts`）で残し、画面には出さない
 - Result は `@nw-union/nw-utils/lib/rslt` を使う（neverthrow は使わない）。`ResultAsync` は `Promise<Result>` なので、つなぐときは `stepAsync`（値を変えない処理は `throughAsync`）、まとめるときは `sequence`・`sequenceAsync`・`collect`、Web 層で取り出すときは `server/http/error.ts` の `respond`・`valueOrThrow` を使う
 - パターンマッチは `@nw-union/nw-utils/lib/match` の `match` を使う（ts-pattern は使わない）。Result の成功・失敗で分けるときも `isErr` の if ではなく `match(r).ok(...).err(...).exhaustive()` で書く
-- `@nw-union/nw-utils` のエラークラス（`AppError`・`ValidationError` など）はドメインのエラーには使わない。`domain/shared/error.ts` の判別共用体（`type`）で `match` の `.exhaustive()` を使うため。nw-utils のエラーを使うのは、ロガーに渡すときの `SystemError` だけ
+- エラーは `@nw-union/nw-utils/lib/err` を使う（標準の Error を継承し、種類を文字列リテラルの `type` で持つ）。`domain/shared/error.ts` が `ValidationError`・`NotFoundError` を lib/err から再 export し、ほかの種類（`ForbiddenError` など）は `BaseError` を継承して足す。`AppError` は判別共用体なので `match` の `.exhaustive()` で分ける。新しい種類の `type` はフィールドではなく文字列リテラルを返すゲッターにする（スタックトレースの先頭に出すため）
+  - `ValidationError` の `details` は `フィールド名: 文言` の形（lib/vo と同じ）。画面に出すのは `firstDetail(e)`（最初の文言）なので、ユーザーに見せる文言は `newValidationErrorWithMessage(name, message)` で作る
+  - テストでエラーを比べるときは `toEqual({ type: ... })` ではなく `toMatchObject`（`type` はゲッターなので、自分のプロパティとしては持たない）
+  - ルートの `@nw-union/nw-utils` のエラークラス（`SystemError` など）は使わない。例外はロガー（`server/log/logger.ts` の `logAppError`）で、nw-utils のロガーがまだルートのエラーしか受け取らないため `SystemError` に包む
 
 ### テスト
 

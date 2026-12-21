@@ -172,7 +172,10 @@ describe("updateProfile", () => {
     // Assert:
     expect(unwrapErr(actual)).toMatchObject({
       type: "ValidationError",
-      issues: { name: [expect.any(String)], color: [expect.any(String)] },
+      details: [
+        expect.stringMatching(/^name: /),
+        expect.stringMatching(/^color: /),
+      ],
     });
     expect(updates).toEqual([]);
   });
@@ -234,7 +237,7 @@ describe("validateSignUp", () => {
 
     // Assert:
     expect(unwrapErr(actual)).toMatchObject({
-      issues: { email: ["登録できません"] },
+      details: ["email: 登録できません"],
     });
   });
 });
@@ -297,9 +300,9 @@ describe("validateProfileInput", () => {
     ["31 文字", "a".repeat(31)],
     ["文字列でない", 1],
   ])("名前が%sの場合, ValidationError となる", (_, name) => {
-    expect(unwrapErr(validateProfileInput({ name })).issues).toEqual({
-      name: ["名前は 1〜30 文字で入力してください"],
-    });
+    expect(unwrapErr(validateProfileInput({ name })).details).toEqual([
+      "name: 名前は 1〜30 文字で入力してください",
+    ]);
   });
 
   it("名前の文字数はコードポイントで数える (絵文字 30 個は通す)", () => {
@@ -317,9 +320,9 @@ describe("validateProfileInput", () => {
     ["#rgb", "#abc"],
     ["CSS に埋め込める別の値", "red;background:url(x)"],
   ])("color が %s の場合, ValidationError となる", (_, color) => {
-    expect(unwrapErr(validateProfileInput({ color })).issues).toEqual({
-      color: ["カラーコードは #rrggbb の形式で入力してください"],
-    });
+    expect(unwrapErr(validateProfileInput({ color })).details).toEqual([
+      "color: カラーコードは #rrggbb の形式で入力してください",
+    ]);
   });
 
   it("画像を設定しようとした場合, ValidationError となる", () => {
@@ -328,8 +331,8 @@ describe("validateProfileInput", () => {
         validateProfileInput({
           image: "https://example.com/a.png",
         }),
-      ).issues,
-    ).toEqual({ image: ["画像は設定できません"] });
+      ).details,
+    ).toEqual(["image: 画像は設定できません"]);
   });
 
   it("複数の誤りがある場合, すべてのエラーを名前・色・画像の順に返す", () => {
@@ -337,11 +340,9 @@ describe("validateProfileInput", () => {
     const actual = validateProfileInput({ name: "", color: "x", image: "x" });
 
     // Assert:
-    expect(Object.keys(unwrapErr(actual).issues)).toEqual([
-      "name",
-      "color",
-      "image",
-    ]);
+    expect(
+      unwrapErr(actual).details.map((d) => d.slice(0, d.indexOf(":"))),
+    ).toEqual(["name", "color", "image"]);
   });
 });
 
@@ -359,8 +360,8 @@ describe("validateSignupEmail", () => {
     ["大文字の UUID", "4DDE6D9E-55C0-4C17-ADE9-06DEB4DD224E@nwu.invalid"],
     ["文字列でない", undefined],
   ])("%sの場合, ValidationError となる", (_, email) => {
-    expect(unwrapErr(validateSignupEmail(email)).issues).toEqual({
-      email: ["登録できません"],
-    });
+    expect(unwrapErr(validateSignupEmail(email)).details).toEqual([
+      "email: 登録できません",
+    ]);
   });
 });

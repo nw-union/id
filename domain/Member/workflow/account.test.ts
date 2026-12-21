@@ -246,7 +246,7 @@ describe("ensureFreshSession", () => {
 
   it("10 分以上たっていれば, SESSION_NOT_FRESH の ForbiddenError となる", () => {
     const stale = new Date(now.getTime() - FRESH_AGE_SECONDS * 1000);
-    expect(unwrapErr(ensureFreshSession(stale, now))).toEqual({
+    expect(unwrapErr(ensureFreshSession(stale, now))).toMatchObject({
       type: "ForbiddenError",
       message: "Session is not fresh",
       code: "SESSION_NOT_FRESH",
@@ -268,7 +268,7 @@ describe("ensurePasskeyDeletable", () => {
     const actual = ensurePasskeyDeletable(stale, 2, now);
 
     // Assert:
-    expect(unwrapErr(actual)).toEqual({
+    expect(unwrapErr(actual)).toMatchObject({
       type: "ForbiddenError",
       message: "Session is not fresh",
       code: "SESSION_NOT_FRESH",
@@ -282,9 +282,9 @@ describe("ensurePasskeyDeletable", () => {
     // Assert:
     expect(unwrapErr(actual)).toMatchObject({
       type: "ValidationError",
-      issues: {
-        passkey: ["最後のパスキーは削除できません（ログインできなくなります）"],
-      },
+      details: [
+        "passkey: 最後のパスキーは削除できません（ログインできなくなります）",
+      ],
     });
   });
 });

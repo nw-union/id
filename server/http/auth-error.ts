@@ -3,7 +3,7 @@
 import { match, P } from "@nw-union/nw-utils/lib/match";
 import type { ResultAsync } from "@nw-union/nw-utils/lib/rslt";
 import { APIError } from "better-auth/api";
-import type { AppError } from "../../domain/shared/error.ts";
+import { type AppError, firstDetail } from "../../domain/shared/error.ts";
 import { log } from "../log/log.ts";
 import { logAppError } from "../log/logger.ts";
 
@@ -14,7 +14,7 @@ export const toAPIError = (e: AppError) =>
       { type: "ValidationError" },
       (e) =>
         new APIError("BAD_REQUEST", {
-          message: Object.values(e.issues)[0]?.[0] ?? e.message,
+          message: firstDetail(e),
         }),
     )
     .with(
@@ -27,9 +27,7 @@ export const toAPIError = (e: AppError) =>
     )
     .with(P._, (e) => {
       logAppError(log(), e);
-      return new Error(`${e.type}: ${e.message}`, {
-        cause: "cause" in e ? e.cause : undefined,
-      });
+      return new Error(`${e.type}: ${e.message}`, { cause: e });
     })
     .exhaustive();
 

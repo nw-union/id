@@ -1,6 +1,6 @@
-import { type InferVo, v } from "@nw-union/nw-utils/lib/vo";
+import { type InferVo, newVo, v } from "@nw-union/nw-utils/lib/vo";
 import { bytesToBase64url } from "../../lib/base64url.ts";
-import { check, mustVo, newVo } from "../shared/vo.ts";
+import { check, mustVo } from "../shared/vo.ts";
 
 /**
  * EventType イベントの種類. いまは退会だけ

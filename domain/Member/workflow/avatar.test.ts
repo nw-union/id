@@ -305,9 +305,9 @@ describe("validateImageFile", () => {
       "JPEG、PNG、WebP の画像を選んでください",
     ],
   ])("%s場合, ValidationError となる", (_, bytes, message) => {
-    expect(unwrapErr(validateImageFile(bytes)).issues).toEqual({
-      file: [message],
-    });
+    expect(unwrapErr(validateImageFile(bytes)).details).toEqual([
+      `file: ${message}`,
+    ]);
   });
 
   it("ちょうど 2MB なら通す", () => {

@@ -297,7 +297,7 @@ sequenceDiagram
 | `DELETE /api/account/connections/{clientId}` | 外部のアプリへの許可を取り消す（204） | `revokeConnectedApp` |
 
 - 招待リンクは net の `/login?invite=<トークン>`。応答の `url` にそのまま入れて返す（soko は net の URL の形を知らなくてよい）
-- パスキーの追加・削除と退会は API にしない。どちらも net のページでパスキーの操作（本人確認）が要るので、soko からは net のアカウントの画面（`https://net.nw-union.net/`）へのリンクにする
+- パスキーの追加・削除と退会は API にしない。どちらも net のページでパスキーの操作（本人確認）が要るので、soko からは net のアカウントの画面（`https://net.nw-union.net/account`）へのリンクにする
 
 ## 5. net → soko のイベント
 
@@ -406,7 +406,7 @@ net の画面は、**net のページでしかできないもの**だけにす�
 | 画面 | 置き場所 | 理由 |
 | :-- | :-- | :-- |
 | ログイン・招待コードでの登録・最初のパスキー作成（`/welcome`） | net | パスキーは rpID（`net.nw-union.net`）のページでしか作れず、使えない |
-| パスキーの追加・削除・退会（net の `/`） | net | 同じくパスキーの操作（本人確認）が要る |
+| パスキーの追加・削除・退会（net の `/account`） | net | 同じくパスキーの操作（本人確認）が要る |
 | 外部のアプリの同意（`/oauth/consent`） | net | OAuth では、認可サーバーのページで本人が許可する決まり |
 | soko からの移行（`/migrate`） | net | net のパスキーを作るため |
 | サービスの登録（`/admin/clients`） | net | 管理用 |
@@ -447,7 +447,7 @@ net/
   server/
     container.ts
     process/           退会・プロフィール変更 → イベントを積むポリシー
-  pages/               login（招待コードでの登録も）・welcome（パスキー作成）・index（パスキー・退会・サービスへのリンク）・oauth/consent・migrate・admin/clients
+  pages/               login（招待コードでの登録も）・welcome（パスキー作成）・index（トップ。にゅーチャンのページ）・account（パスキー・退会・サービスへのリンク）・oauth/consent・migrate・admin/clients
   routes/              /api/invite/start・/api/account/*（4.6）・/api/admin/clients・/api/events/jwks・/files/avatars/[key]・/.well-known/*
   crons/               outbox の再送
 ```
