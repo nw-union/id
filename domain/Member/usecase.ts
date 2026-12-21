@@ -4,14 +4,12 @@ import type {
   AvatarStoragePort,
   ConnectionRepositoryPort,
   InviteRepositoryPort,
-  MigrationSourcePort,
   ProfileRepositoryPort,
 } from "./port.ts";
 import { newAccountWorkflow } from "./workflow/account.ts";
 import { newAvatarWorkflow } from "./workflow/avatar.ts";
 import { newConnectionWorkflow } from "./workflow/connection.ts";
 import { newInviteWorkflow } from "./workflow/invite.ts";
-import { newMigrationWorkflow } from "./workflow/migration.ts";
 import { newProfileWorkflow } from "./workflow/profile.ts";
 
 /**
@@ -22,8 +20,6 @@ export const newMemberUsecase = (
   profile: ProfileRepositoryPort,
   avatar: AvatarStoragePort,
   connection: ConnectionRepositoryPort,
-  // soko からの移行. 設定がなければ null (移行のコマンドは NotFoundError)
-  migration: MigrationSourcePort | null,
   clock: ClockPort,
   random: RandomPort,
 ): MemberUsecase => ({
@@ -32,5 +28,4 @@ export const newMemberUsecase = (
   ...newAvatarWorkflow(profile, avatar, clock, random),
   ...newAccountWorkflow(profile, avatar, clock),
   ...newConnectionWorkflow(connection),
-  ...newMigrationWorkflow(migration),
 });

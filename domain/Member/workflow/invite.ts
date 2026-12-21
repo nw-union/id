@@ -19,7 +19,7 @@ import {
 import type { ClockPort, RandomPort } from "../../shared/port.ts";
 import { newUserId, type UserId } from "../../shared/vo.ts";
 import type { MemberUsecase } from "../api.ts";
-import { convToInviteDto, formatToken } from "../converter.ts";
+import { convToInviteDto } from "../converter.ts";
 import type { InviteRepositoryPort } from "../port.ts";
 import type { InviteUsage, NewInvite } from "../type.ts";
 import {
@@ -54,7 +54,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const invalidInvite = (): ValidationError =>
   newValidationErrorWithMessage(
     "token",
-    "招待コードが正しくないか、期限切れです",
+    "招待リンクが正しくないか、期限切れです",
   );
 
 /**
@@ -170,7 +170,7 @@ export const newInviteWorkflow = (
       // Step 4. 上限の確認: boolean -> void
       ensureIssued,
       // Step 5. イベント発行
-      () => ({ token: formatToken(token), days: INVITE_DAYS }),
+      () => ({ token, days: INVITE_DAYS }),
     );
   },
 

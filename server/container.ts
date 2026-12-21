@@ -14,7 +14,6 @@ import {
   parseEventSigningKey,
 } from "../adapter/event/sender.ts";
 import { newAvatarStorage } from "../adapter/r2/avatar.ts";
-import { newSokoMigrationSource } from "../adapter/soko/migration.ts";
 import { cryptoRandom, systemClock } from "../adapter/system.ts";
 import { newEventUsecase } from "../domain/Event/usecase.ts";
 import { newMemberUsecase } from "../domain/Member/usecase.ts";
@@ -33,10 +32,6 @@ export const container = () => ({
     newProfileRepository(db),
     newAvatarStorage(storage),
     newConnectionRepository(db),
-    // soko からの移行（設定がなければ受け付けない）
-    env.SOKO_MIGRATION_URL && env.SOKO_MIGRATION_TOKEN
-      ? newSokoMigrationSource(env.SOKO_MIGRATION_URL, env.SOKO_MIGRATION_TOKEN)
-      : null,
     systemClock,
     cryptoRandom,
   ),

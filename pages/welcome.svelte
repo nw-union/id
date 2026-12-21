@@ -4,43 +4,84 @@ export const layout = false;
 </script>
 
 <script lang="ts">
-  import { useRouter, useShared } from "@void/svelte";
-  import AuthShell from "../src/lib/components/AuthShell.svelte";
+  import { useShared } from "@void/svelte";
+  import { NAME_MAX } from "../domain/Member/rule.ts";
   import { authClient, isPasskeyCancelled } from "../src/lib/client/auth-client";
-  import { GUEST_NAME, NAME_MAX } from "../domain/Member/rule.ts";
+  import PixelScreen from "../src/lib/components/PixelScreen.svelte";
   import type { Props } from "./welcome.server";
 
-  let { returnTo }: Props = $props();
 
-  const router = useRouter();
+  let { mode: initialMode, invite, returnTo }: Props = $props();
+
+  // 登録が済んだら（パスキーの作成をやめたときなど）、パスキーを作るだけの状態にする
+  let mode = $state(initialMode);
   const user = useShared().auth.user;
-  if (!user) throw new Error("ログインしていません");
-
-  // 仮の名前は出さず、空欄から入力してもらう。パスキーの作成をやめて戻ったときは、保存した名前を出す
-  let name = $state(user.name === GUEST_NAME ? "" : user.name);
+  let name = $state(user?.name ?? "");
   let error = $state("");
   let pending = $state(false);
 
-  // 名前を保存してから、この端末でパスキーを作る。パスキーがログインの唯一の手段なので、作るまでアプリには入れない
+  // 招待リンクで来た人を登録する（ログインした状態になる）。できたら true
+  async function signUp(): Promise<boolean> {
+    // 招待をサーバーの短命の Cookie に入れる。ユーザーを作るときに auth.ts がこれを使用済みにする
+    const started = await fetch("/api/invite/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: invite }),
+    });
+    if (!started.ok) {
+      const body = (await started.json().catch(() => null)) as { message?: string } | null;
+      error = body?.message ?? "招待を確認できませんでした。時間をおいて、もう一度お試しください";
+      return false;
+    }
+    // メールアドレスとパスワードはユーザー作成に必要なだけの使い捨て。画面にも出さず、保存もしない
+    const id = crypto.randomUUID();
+    const password = [...crypto.getRandomValues(new Uint8Array(32))]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    const created = await authClient.signUp.email({
+      email: `${id}@nwu.invalid`,
+      password,
+      name: name.trim(),
+    });
+    if (created.error) {
+      // 名前の誤り・使えない招待は、サーバーの文言をそのまま出す
+      error =
+        created.error.status === 400 && created.error.message
+          ? created.error.message
+          : "登録できませんでした。時間をおいて、もう一度お試しください";
+      return false;
+    }
+    mode = "passkey";
+    return true;
+  }
+
+  // 名前を決めて、この端末でパスキーを作る。パスキーがログインの唯一の手段なので、作るまでアプリには入れない
   // （middleware/01.auth.ts がここへ戻す）
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     error = "";
     pending = true;
     try {
-      const saved = await authClient.updateUser({ name: name.trim() });
-      if (saved.error) {
-        error = "名前を保存できませんでした。もう一度お試しください";
-        return;
+      if (mode === "invite") {
+        if (!(await signUp())) return;
+      } else {
+        const saved = await authClient.updateUser({ name: name.trim() });
+        if (saved.error) {
+          error = "名前を保存できませんでした。もう一度お試しください";
+          return;
+        }
       }
       const added = await authClient.passkey.addPasskey({ name: "最初のパスキー" });
       if (added?.error) {
-        // 本人がパスキーの画面を閉じたときは、何も出さない
-        if (isPasskeyCancelled(added.error)) return;
+        // 本人がパスキーの画面を閉じたときは、もう一度押してもらう（登録は済んでいる）
+        if (isPasskeyCancelled(added.error)) {
+          error = "パスキーはまだ作られていません。もう一度「パスキーを作って始める」を押してください";
+          return;
+        }
         // 登録から時間が経つと（auth.ts の FRESH_AGE_SECONDS）、パスキーを作れなくなる
         error =
           added.error.code === "SESSION_NOT_FRESH"
-            ? "登録から時間が経ったため、パスキーを作れません。招待してくれたメンバーに、新しい招待コードをもらってください"
+            ? "登録から時間が経ったため、パスキーを作れません。招待してくれたメンバーに、新しい招待リンクをもらってください"
             : "パスキーを作れませんでした。もう一度お試しください";
         return;
       }
@@ -49,37 +90,46 @@ export const layout = false;
         window.location.href = returnTo;
         return;
       }
-      router.visit("/account", { replace: true });
+      // トップのアカウントのポップアップへ（ログインした人の情報で描き直すため、読み込み直す）
+      window.location.replace("/#account");
     } finally {
       pending = false;
     }
   }
 </script>
 
-<AuthShell>
-  <main class="card glass">
-    <h1>ようこそ</h1>
-    <p class="lead">NWU で呼ばれたい名前を決めて、この端末でパスキーを作ります。</p>
+<PixelScreen>
+  {#if mode === "invalid"}
+    <h1>INVALID INVITE</h1>
+    <p>招待リンクが正しくないか、期限切れか、すでに使われています。招待してくれたメンバーに、新しい招待リンクをもらってください。</p>
+    <a class="btn" href="/">トップへ</a>
+  {:else}
+    <h1>WELCOME</h1>
+    <p>NWU で呼ばれたい名前を決めて、この端末でパスキーを作ります。</p>
 
     <form onsubmit={submit}>
-      <div class="field">
-        <label for="name">名前</label>
-        <input id="name" bind:value={name} maxlength={NAME_MAX} required autocomplete="nickname" />
-      </div>
+      <label for="name">なまえ</label>
+      <input id="name" bind:value={name} maxlength={NAME_MAX} required autocomplete="nickname" />
       {#if error}
         <p role="alert" class="error">{error}</p>
       {/if}
-      <button type="submit" class="btn primary" disabled={pending || !name.trim()}>
-        {pending ? "設定しています…" : "パスキーを作って始める"}
+      <button type="submit" class="btn primary" disabled={pending || !name.trim()} aria-busy={pending}>
+        {pending ? "せっていしています…" : "▶ パスキーを作って始める"}
       </button>
-      <p class="note">次からは、パスキー（指紋・顔認証など）でログインします。名前とアイコンは、あとから変えられます。</p>
+      <p class="note">次からは、パスキー（指紋・顔認証など）でログインします。</p>
     </form>
-  </main>
-</AuthShell>
+  {/if}
+</PixelScreen>
 
 <style>
   form {
     display: grid;
-    gap: 0.8rem;
+    gap: 8px;
+  }
+  form p {
+    margin: 0;
+  }
+  .primary {
+    margin-top: 6px;
   }
 </style>

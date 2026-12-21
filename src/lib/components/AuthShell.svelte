@@ -3,7 +3,7 @@
   import Brand from "./Brand.svelte";
   import Stage from "./Stage.svelte";
 
-  // ログイン前後の画面（ログイン・ようこそ・同意・移行）の枠。
+  // ログイン前後の画面（ログイン・ようこそ・同意）の枠。
   // 画面の真ん中に、ロゴとカード（children）を縦に並べる。内容が画面より高ければスクロールする
   let { children, width = "24rem" }: { children: Snippet; width?: string } = $props();
 </script>

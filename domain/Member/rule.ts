@@ -7,16 +7,18 @@
 export const NAME_MAX = 30;
 
 /**
- * 登録の直後, /welcome で名前を決めるまでの仮の名前
- */
-export const GUEST_NAME = "ゲスト";
-
-/**
  * イメージカラー (#rrggbb). 値は style 属性に埋め込むので, 必ずこの検証を通ったものだけを使う
  */
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 export const isHexColor = (value: unknown): value is string =>
   typeof value === "string" && HEX_COLOR.test(value);
+
+/**
+ * 招待リンク. 開くと, 入力なしで名前とパスキーを決めて登録できる (pages/welcome.svelte)
+ */
+export const INVITE_PATH = "/welcome";
+export const inviteUrl = (origin: string, token: string): string =>
+  `${origin}${INVITE_PATH}?invite=${encodeURIComponent(token)}`;
 
 /**
  * アイコン画像. R2 に保存し, /files/avatars/<キー> で配信する.

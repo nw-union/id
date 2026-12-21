@@ -22,8 +22,4 @@ export default defineEnv({
   EVENT_SIGNING_KEY: string().optional(),
   // soko の origin（例: https://soko.nw-union.net）。MCP のリソース（<origin>/api/mcp）として登録する。未設定なら登録しない
   SOKO_ORIGIN: string().optional(),
-  // soko からの移行（docs/design/split-from-soko.md の 6.1）: 移行コードを確かめる soko の URL と、そのときに送る Bearer トークン。
-  // どちらかが未設定なら、移行の画面（/migrate）は使えない
-  SOKO_MIGRATION_URL: string().optional(),
-  SOKO_MIGRATION_TOKEN: string().optional(),
 });

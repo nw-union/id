@@ -1,32 +1,19 @@
 import { describe, expect, it } from "bun:test";
-import { unwrap } from "../../lib/rslt-test.ts";
+import { mustVo } from "../shared/vo.ts";
 import {
   convToConnectedAppDto,
   convToInviteDto,
-  formatToken,
   resolveColor,
   resolveImage,
 } from "./converter.ts";
 import type { ConnectedApp } from "./type.ts";
 import { newOAuthClientId } from "./vo.ts";
-import { mustVo } from "../shared/vo.ts";
-import { newInviteToken } from "./vo.ts";
-
-export const mustInviteToken = (s: string) => unwrap(newInviteToken(s));
-
-const TOKEN = "ABCDEFGHJKMNPQRS";
 
 const KEY = `${"ab".repeat(16)}.png`;
 
 // ----------------------------------------------------------------------------
 // Converter
 // ----------------------------------------------------------------------------
-describe("formatToken", () => {
-  it("4 文字ごとにハイフンで区切る", () => {
-    expect(formatToken(mustInviteToken(TOKEN))).toBe("ABCD-EFGH-JKMN-PQRS");
-  });
-});
-
 describe("convToInviteDto", () => {
   it("画面に出す項目だけを返す", () => {
     expect(

@@ -2,16 +2,17 @@
 // 招待トークンを発行して、invites テーブルに登録する（管理者用。最初のメンバーを招くときなど）。
 // 普通の招待は、メンバーがプロフィール画面から発行する。
 //
-//   bun scripts/create-invite.mjs [--days 7] [--remote]
+//   bun scripts/create-invite.mjs [--days 7] [--remote] [--origin https://…]
 //
 // --days    トークンの有効日数（既定 7）。0 なら無期限
 // --remote  デプロイ済みの本番 DB に登録する（省略するとローカル DB）
+// --origin  招待リンクの net の URL（既定: ローカルなら http://localhost:5173、--remote なら https://net.nw-union.workers.dev）
 //
-// 発行したトークンは、この画面に 1 回だけ表示される。DB にはハッシュしか残らないので、後からは確認できない。
+// 発行した招待リンクは、この画面に 1 回だけ表示される。DB にはハッシュしか残らないので、後からは確認できない。
 // 一覧: bunx void db execute "SELECT id, inviter_user_id, expires_at, used_at FROM invites ORDER BY id DESC"
 // 取り消し: bunx void db execute "DELETE FROM invites WHERE id = <id> AND used_at IS NULL"
 import { spawnSync } from "node:child_process";
-import { formatToken } from "../domain/Member/converter.ts";
+import { inviteUrl } from "../domain/Member/rule.ts";
 import {
 	createInviteToken,
 	createTokenHash,
@@ -32,6 +33,9 @@ const option = (name) => {
 
 const days = Number(option("days") ?? 7);
 const remote = flag("remote");
+const origin =
+	option("origin") ??
+	(remote ? "https://net.nw-union.workers.dev" : "http://localhost:5173");
 
 if (!Number.isInteger(days) || days < 0 || days > 365)
 	fail("--days は 0〜365 の整数で指定してください");
@@ -59,12 +63,11 @@ const result = spawnSync(
 );
 if (result.status !== 0) fail("DB への登録に失敗しました");
 
-const shown = formatToken(token);
 console.log(`
 招待を作成しました（${remote ? "本番 DB" : "ローカル DB"}）
   有効期限: ${days > 0 ? `${days} 日` : "なし"}
 
-  トークン: ${shown}
+  招待リンク: ${inviteUrl(origin, token)}
 
-このトークンは、もう一度は表示されません。本人にだけ伝えてください。
-ログイン画面の「招待コードで登録」に入力すると、名前とパスキーを設定して入れます。`);
+このリンクは、もう一度は表示されません。本人にだけ伝えてください。
+開くと、名前を入れてパスキーを作るだけで登録できます。`);

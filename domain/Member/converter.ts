@@ -13,17 +13,10 @@ import type {
   Profile,
   ValidatedProfile,
 } from "./type.ts";
-import type { InviteToken } from "./vo.ts";
 
 // ----------------------------------------------------------------------------
 // 招待
 // ----------------------------------------------------------------------------
-/**
- * 画面に出す形にする (XXXX-XXXX-XXXX-XXXX)
- */
-export const formatToken = (token: InviteToken): string =>
-  token.match(/.{1,4}/g)?.join("-") ?? "";
-
 /**
  * 発行済みの招待を, 画面に出す形にする
  */

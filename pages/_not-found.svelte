@@ -8,7 +8,7 @@
 <section class="card glass">
   <h1>ページが見つかりません</h1>
   <p class="lead">URL が間違っているか、ページが無くなりました。</p>
-  <a class="btn" href="/account">アカウントへ戻る</a>
+  <a class="btn" href="/">トップへ戻る</a>
 </section>
 
 <style>

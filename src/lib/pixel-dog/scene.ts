@@ -141,14 +141,10 @@ function computeMask(l: Layout) {
 export type SceneEvents = {
   // ロゴの下端（ボタンを置く位置）が変わった
   onLogoBottom(y: number): void;
-  // にゅーチャンの頭の位置が変わった
-  onCatTop(y: number): void;
 };
 
 export type Scene = {
   bounce(): void; // 跳ねて、ロゴの色を変える
-  pause(): void; // にゅーチャンと景色を止める（文字のちらつきは止めない）
-  resume(): void; // 止めたところから動かす
   destroy(): void;
 };
 
@@ -348,24 +344,16 @@ export function startScene(
     ctx.restore();
   }
 
-  // 止めている間の時間はあとで差し引くので、動かすと止めたところから動き出す
-  let paused = false;
-  let pauseAt = 0;
-  let pausedTotal = 0;
-  let rawNow = 0;
   let last = 0;
   let hop = 0;
   let hopV = 0;
-  let catTop = Number.NaN;
   let frame = 0;
 
-  function draw(raw: number) {
+  function draw(ts: number) {
     if (!ctx) return;
-    rawNow = raw;
-    const ts = paused ? pauseAt : raw - pausedTotal; // にゅーチャンと景色の時間
     const dt = Math.min(50, ts - last || 16);
     last = ts;
-    const t = reduce ? 0 : raw / 1000; // 文字のちらつきは止めている間も続ける
+    const t = reduce ? 0 : ts / 1000;
 
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, l.W, l.H);
@@ -383,28 +371,24 @@ export function startScene(
     const sleep = tl.state === "sleep";
     const sit = tl.state === "sit" || sleep;
     const walk = tl.state === "walk";
-    const say = !paused && tl.state === "sit" && !reduce && isTalking(ts);
+    const say = tl.state === "sit" && !reduce && isTalking(ts);
     const blink = !reduce && ts % 3600 < 140;
     // 歩くときは足を出し、座っているときは揺れ、眠っている間はゆっくり息をする
-    const bob =
-      reduce || paused
-        ? 0
-        : walk
-          ? Math.floor(ts / 150) % 2
-          : sleep
-            ? Math.floor(ts / 900) % 2
-            : sit
-              ? Math.floor(ts / 400) % 2
-              : 0;
-    // 止めている間は、正面を向いて口を開ける
-    const sprite = paused
-      ? catSprite({ talk: true, shut: false, step: false, lookRight: false })
-      : catSprite({
-          talk: say,
-          shut: sleep || blink,
-          step: walk && Math.floor(ts / 150) % 2 === 1,
-          lookRight: !sit,
-        });
+    const bob = reduce
+      ? 0
+      : walk
+        ? Math.floor(ts / 150) % 2
+        : sleep
+          ? Math.floor(ts / 900) % 2
+          : sit
+            ? Math.floor(ts / 400) % 2
+            : 0;
+    const sprite = catSprite({
+      talk: say,
+      shut: sleep || blink,
+      step: walk && Math.floor(ts / 150) % 2 === 1,
+      lookRight: !sit,
+    });
     const dw = sprite[0].length * px;
     const dh = sprite.length * px;
     const ySeat = (l.seatRow - 1) * l.ch - dh + px * 2;
@@ -416,10 +400,6 @@ export function startScene(
     }
     const dx = Math.round(l.W / 2 - dw / 2);
     const dy = Math.round(yBase + hop * px + bob * px);
-    if (dy !== catTop) {
-      catTop = dy;
-      events.onCatTop(dy * SCALE);
-    }
 
     // 背景の文字。それぞれ自分の間隔で入れ替わって、ちらつく
     ctx.font = `${l.ch - 2}px ${MONO}`;
@@ -470,7 +450,7 @@ export function startScene(
       ctx.fillText("(", dx - px * 2 - k * px * 10, dy + px * 19 - k * px * 3);
     }
     // 寝息の z が頭の上に浮かんでいく
-    if (sleep && !reduce && !paused) {
+    if (sleep && !reduce) {
       for (let i = 0; i < 3; i++) {
         const k = (ts / 1800 + i / 3) % 1;
         ctx.fillStyle = `rgba(212,206,196,${Math.sin(Math.PI * k)})`;
@@ -494,16 +474,6 @@ export function startScene(
       }
       logoColor = (logoColor + 1) % LOGO_COLORS.length;
       renderLogo();
-    },
-    pause() {
-      if (paused) return;
-      paused = true;
-      pauseAt = rawNow - pausedTotal;
-    },
-    resume() {
-      if (!paused) return;
-      paused = false;
-      pausedTotal = rawNow - pauseAt;
     },
     destroy() {
       cancelAnimationFrame(frame);

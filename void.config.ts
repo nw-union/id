@@ -10,6 +10,11 @@ export default defineConfig({
     preview_urls: false,
     routes: [],
   },
+  // R2（アイコン画像）を使うことを明示する。Void は routes/・pages/・src/ などだけを見て使うバインディングを決めるが、
+  // void/storage を import しているのは server/container.ts と adapter/r2/ なので、書かないと STORAGE が用意されない
+  inference: {
+    bindings: { storage: true },
+  },
   head: {
     title: "NWU",
     htmlAttrs: { lang: "ja" },

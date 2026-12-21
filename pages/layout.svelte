@@ -13,7 +13,7 @@ let { children } = $props();
   <div class="shell">
     <div class="view">
       <header class="top">
-        <a href="/account" class="home" aria-label="net（アカウントのトップへ）"><Brand /></a>
+        <a href="/" class="home" aria-label="NWU のトップへ"><Brand /></a>
         <span class="sub">NWU のアカウント</span>
       </header>
       <main>

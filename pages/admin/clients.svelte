@@ -58,7 +58,7 @@
       <dt>client_secret</dt>
       <dd><code>{created.client_secret ?? "（なし）"}</code></dd>
     </dl>
-    <a class="btn" href="/account">アカウントへ戻る</a>
+    <a class="btn" href="/">トップへ戻る</a>
   {:else}
     <p class="lead">NWU のサービス（soko など）を、net でログインするクライアントとして登録します。同意画面は出ません。管理者のアカウントで、パスキーでログインし直してから 10 分以内に登録してください。</p>
     <form onsubmit={register}>

@@ -14,8 +14,8 @@
 | :-- | :-- |
 | `domain/<Context>/` | コンテキスト（イベストの集約）ごとのドメイン。コンテキストは Member・Event の 2 つで、どれも同じ形にする（下の「コンテキストの中身」）。コンテキスト同士は互いを知らず、つなぐのは `server/process/`（ポリシー）と `server/container.ts` |
 | `domain/shared/` | コンテキストをまたいで使うドメインの概念。`error.ts`（`AppError`。判別共用体で、エラーは例外ではなく `Result` で返す）・`vo.ts`・`port.ts`（`ClockPort`・`RandomPort`） |
-| `adapter/` | Port の実装（`drizzle/`・`r2/`・`event/`（イベントの署名と送信）・`soko/`（移行コードの確認）・`system.ts`）。SQL はここにだけ書く |
-| `server/` | Web 層とドメインをつなぐもの。直下に `container.ts`（Composition Root）。`process/`（コンテキストをつなぐ流れ: `policy.ts`（ポリシー））・`http/`（HTTP の都合: `error.ts`（AppError → HTTP）・`auth-error.ts`（AppError → better-auth の APIError）・`migration-plugin.ts`・`invite-cookie.ts`・`avatar-file.ts`）・`oauth/`（スコープ・リダイレクト先の許可リスト）・`log/`（ロガー） |
+| `adapter/` | Port の実装（`drizzle/`・`r2/`・`event/`（イベントの署名と送信）・`system.ts`）。SQL はここにだけ書く |
+| `server/` | Web 層とドメインをつなぐもの。直下に `container.ts`（Composition Root）。`process/`（コンテキストをつなぐ流れ: `policy.ts`（ポリシー））・`http/`（HTTP の都合: `error.ts`（AppError → HTTP）・`auth-error.ts`（AppError → better-auth の APIError）・`invite-cookie.ts`・`avatar-file.ts`）・`oauth/`（スコープ・リダイレクト先の許可リスト）・`log/`（ロガー） |
 | `lib/` | どの層からも（ブラウザからも）使う、アプリに依存しない汎用の関数（`base64url.ts`・`url.ts`。テストで Result を扱う `rslt-test.ts`）。フレームワークやアプリの層を import しない（Biome で禁止している） |
 | `src/lib/` | ブラウザと UI のコードだけ。`components/`（Svelte のコンポーネント）・`client/`（ブラウザで動く処理: `auth-client.ts`・`oauth-query.ts` など）・`styles/`（共通の CSS） |
 
@@ -28,7 +28,7 @@ domain/<Context>/
   vo.ts          Value Object（lib/vo のパーサーで検証して作る値）
   port.ts        副作用の I/F（adapter/ が実装する）
   converter.ts   Converter: ドメインの型 → DTO の変換（convTo…Dto など）。必要なコンテキストだけ
-  workflow/      ワークフロー。近い操作をまとめて 1 ファイル（例: Member の invite.ts・account.ts・migration.ts）
+  workflow/      ワークフロー。近い操作をまとめて 1 ファイル（例: Member の invite.ts・account.ts・profile.ts）
   usecase.ts     new…Usecase。workflow/ に依存を渡して …Usecase を作るだけ
 ```
 
@@ -71,6 +71,8 @@ usecase → workflow/* → api・converter・type・vo・port → shared → lib
 - ブラウザからも使う関数は、アプリに依存しないものなら `lib/` に置く。アプリの決まりごと（名前の上限など）でブラウザからも使うものは、いまは `domain/Member/rule.ts` に置いている（lib/vo・VO・`shared/error.ts` を import しない。Biome で禁止している）。VO を import すると、スキーマや Result（`@nw-union/nw-utils/lib/rslt`）などがクライアントのバンドルに入る
 - 確認と書き込みを 1 文で行う必要がある操作（招待の発行と消費、など）は、Port の 1 メソッドにして、その契約をコメントに書く
 - drizzle の `db.batch` は `db.run(sql)` を受け付けない。複数の文は 1 つずつ実行する
+- Void は使うバインディング（D1・R2 など）を `routes/`・`pages/`・`src/` などの import から決める。`server/`・`adapter/` だけで使うものは見つからないので、`void.config.ts` の `inference.bindings` に書く（R2 は `storage: true` にしている）
+- アカウントの API（`/api/account/*`）を net 自身の画面から Cookie のセッションで呼ばせるときは、`withAccountUser` に `{ allowSession: true }` を渡す（同じオリジンからの要求だけを受け付ける）。パスキーの操作が要るものは API にしない
 - 日時は `ClockPort`、乱数は `RandomPort` から受け取る（ドメインで `new Date()`・`Math.random()` を直接使わない）
 - ログは `server/log/log.ts` の `log()`（`@nw-union/nw-utils` の `Logger`）から出す。`console.*` を直接使わない。出力先と最小レベルは環境変数 `LOG_ADAPTER`（json / console）と `LOG_LEVEL`。DB・ストレージ・外部サービスのエラーは `logAppError`（`server/log/logger.ts`）で残し、画面には出さない
 - Result は `@nw-union/nw-utils/lib/rslt` を使う（neverthrow は使わない）。`ResultAsync` は `Promise<Result>` なので、つなぐときは `stepAsync`（値を変えない処理は `throughAsync`）、まとめるときは `sequence`・`sequenceAsync`・`collect`、Web 層で取り出すときは `server/http/error.ts` の `respond`・`valueOrThrow` を使う
