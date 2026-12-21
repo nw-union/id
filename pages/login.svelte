@@ -1,12 +1,6 @@
-<script module lang="ts">
-// ログイン前後の画面は共通レイアウト（ヘッダー付き）を使わない
-export const layout = false;
-</script>
-
 <script lang="ts">
   import { authClient, isPasskeyCancelled } from "../src/lib/client/auth-client";
   import { isOAuthFlow } from "../src/lib/client/oauth-query";
-  import PixelScreen from "../src/lib/components/PixelScreen.svelte";
 
   let signInError = $state("");
   let pending = $state(false);
@@ -33,20 +27,18 @@ export const layout = false;
   }
 </script>
 
-<PixelScreen>
-  <h1>LOGIN</h1>
-  <p>NWU のサービスにはこのアカウントでログインします。</p>
+<h1>LOGIN</h1>
+<p>NWU のサービスにはこのアカウントでログインします。</p>
 
-  <section>
-    <button type="button" class="btn primary" onclick={signIn} disabled={pending} aria-busy={pending}>
-      {pending ? "かくにんしています…" : "▶ パスキーでログイン"}
-    </button>
-    {#if signInError}
-      <p role="alert" class="error">{signInError}</p>
-    {/if}
-    <p class="note">はじめての人は、メンバーから届いた招待リンクを開いてください。</p>
-  </section>
-</PixelScreen>
+<section>
+  <button type="button" class="btn primary" onclick={signIn} disabled={pending} aria-busy={pending}>
+    {pending ? "かくにんしています…" : "▶ パスキーでログイン"}
+  </button>
+  {#if signInError}
+    <p role="alert" class="error">{signInError}</p>
+  {/if}
+  <p class="note">はじめての人は、メンバーから届いた招待リンクを開いてください。</p>
+</section>
 
 <style>
   section {

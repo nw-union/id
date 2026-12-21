@@ -17,7 +17,7 @@
 | `adapter/` | Port の実装（`drizzle/`・`r2/`・`event/`（イベントの署名と送信）・`system.ts`）。SQL はここにだけ書く |
 | `server/` | Web 層とドメインをつなぐもの。直下に `container.ts`（Composition Root）。`process/`（コンテキストをつなぐ流れ: `policy.ts`（ポリシー））・`http/`（HTTP の都合: `error.ts`（AppError → HTTP）・`auth-error.ts`（AppError → better-auth の APIError）・`invite-cookie.ts`・`avatar-file.ts`）・`oauth/`（スコープ・リダイレクト先の許可リスト）・`log/`（ロガー） |
 | `lib/` | どの層からも（ブラウザからも）使う、アプリに依存しない汎用の関数（`base64url.ts`・`url.ts`。テストで Result を扱う `rslt-test.ts`）。フレームワークやアプリの層を import しない（Biome で禁止している） |
-| `src/lib/` | ブラウザと UI のコードだけ。`components/`（Svelte のコンポーネント）・`client/`（ブラウザで動く処理: `auth-client.ts`・`oauth-query.ts` など）・`styles/`（共通の CSS） |
+| `src/lib/` | ブラウザと UI のコードだけ。`components/`（Svelte のコンポーネント）・`client/`（ブラウザで動く処理: `auth-client.ts`・`oauth-query.ts` など） |
 
 ### コンテキストの中身
 

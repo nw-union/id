@@ -1,10 +1,4 @@
-<script module lang="ts">
-// ログイン前後の画面と同じく、共通レイアウト（ヘッダー付き）を使わない
-export const layout = false;
-</script>
-
 <script lang="ts">
-  import AuthShell from "../../src/lib/components/AuthShell.svelte";
   import { authClient, isPasskeyCancelled } from "../../src/lib/client/auth-client";
   import { knownScopes, SCOPE_LABELS, WRITE_SCOPES } from "../../src/lib/client/oauth-scopes";
   import type { Props } from "./consent.server";
@@ -57,78 +51,83 @@ export const layout = false;
   }
 </script>
 
-<AuthShell width="26rem">
-  <main class="card glass">
-    <h1>アプリの接続</h1>
+<h1>CONNECT APP</h1>
 
-    {#if !known}
-      <p role="alert" class="error">このアプリは登録されていません。アプリからもう一度接続し直してください。</p>
-    {:else}
-      <p class="lead">
-        <strong>「{clientName ?? "名前のないアプリ"}」</strong>を名乗るアプリが、あなたとして soko を使う許可を求めています。
-      </p>
-      <dl class="meta">
-        {#if clientUri}
-          <dt>アプリの URL</dt><dd>{clientUri}</dd>
-        {/if}
-        <dt>許可の送り先</dt><dd>{redirectHost ?? "不明"}</dd>
-      </dl>
-      <p class="note">名前はアプリが自分で名乗ったものです。自分で接続を始めたアプリでなければ、許可しないでください。</p>
-
-      <fieldset>
-        <legend>許可すること</legend>
-        {#each shown as scope (scope)}
-          <label class="scope">
-            <input
-              type="checkbox"
-              bind:checked={checked[scope]}
-              disabled={scope === "videos:read" || scope === "offline_access"}
-            />
-            <span>{SCOPE_LABELS[scope]}</span>
-          </label>
-        {/each}
-      </fieldset>
-      <p class="note">動画の情報は、このアプリの事業者（AI のサービスなど）に送られます。</p>
-
-      {#if error}
-        <p role="alert" class="error">{error}</p>
-      {/if}
-
-      {#if fresh}
-        <div class="actions">
-          <button type="button" class="btn primary" onclick={() => decide(true)} disabled={pending !== null || !canAccept}>
-            {pending === "accept" ? "許可しています…" : "許可する"}
-          </button>
-          <button type="button" class="btn" onclick={() => decide(false)} disabled={pending !== null}>
-            {pending === "deny" ? "断っています…" : "許可しない"}
-          </button>
-        </div>
-      {:else}
-        <p class="note">許可する前に、パスキーで本人確認をしてください。</p>
-        <div class="actions">
-          <button type="button" class="btn primary" onclick={reauthenticate} disabled={pending !== null}>
-            {pending === "reauth" ? "確認しています…" : "パスキーで本人確認"}
-          </button>
-          <button type="button" class="btn" onclick={() => decide(false)} disabled={pending !== null}>
-            許可しない
-          </button>
-        </div>
-      {/if}
+{#if !known}
+  <p role="alert" class="error">このアプリは登録されていません。アプリからもう一度接続し直してください。</p>
+{:else}
+  <p class="lead">
+    <strong>「{clientName ?? "名前のないアプリ"}」</strong>を名乗るアプリが、あなたとして soko を使う許可を求めています。
+  </p>
+  <dl class="meta">
+    {#if clientUri}
+      <dt>アプリの URL</dt><dd>{clientUri}</dd>
     {/if}
-  </main>
-</AuthShell>
+    <dt>許可の送り先</dt><dd>{redirectHost ?? "不明"}</dd>
+  </dl>
+  <p class="note">名前はアプリが自分で名乗ったものです。自分で接続を始めたアプリでなければ、許可しないでください。</p>
+
+  <fieldset>
+    <legend>許可すること</legend>
+    {#each shown as scope (scope)}
+      <label class="scope">
+        <input
+          type="checkbox"
+          bind:checked={checked[scope]}
+          disabled={scope === "videos:read" || scope === "offline_access"}
+        />
+        <span>{SCOPE_LABELS[scope]}</span>
+      </label>
+    {/each}
+  </fieldset>
+  <p class="note">動画の情報は、このアプリの事業者（AI のサービスなど）に送られます。</p>
+
+  {#if error}
+    <p role="alert" class="error">{error}</p>
+  {/if}
+
+  {#if fresh}
+    <div class="actions">
+      <button type="button" class="btn primary" onclick={() => decide(true)} disabled={pending !== null || !canAccept} aria-busy={pending === "accept"}>
+        {pending === "accept" ? "許可しています…" : "▶ 許可する"}
+      </button>
+      <button type="button" class="btn" onclick={() => decide(false)} disabled={pending !== null} aria-busy={pending === "deny"}>
+        {pending === "deny" ? "断っています…" : "許可しない"}
+      </button>
+    </div>
+  {:else}
+    <p class="note">許可する前に、パスキーで本人確認をしてください。</p>
+    <div class="actions">
+      <button type="button" class="btn primary" onclick={reauthenticate} disabled={pending !== null} aria-busy={pending === "reauth"}>
+        {pending === "reauth" ? "確認しています…" : "▶ パスキーで本人確認"}
+      </button>
+      <button type="button" class="btn" onclick={() => decide(false)} disabled={pending !== null}>
+        許可しない
+      </button>
+    </div>
+  {/if}
+{/if}
 
 <style>
+  /* 色とフォントは 共通レイアウト（pages/layout.svelte）の変数（--ink・--bg・--accent・--pixel）を使う */
   .lead {
     overflow-wrap: anywhere;
+  }
+
+  .lead strong {
+    color: var(--accent);
+    font-weight: normal;
   }
 
   .meta {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 0.3rem 0.8rem;
-    margin: 0;
-    font: 400 0.82rem/1.5 system-ui, sans-serif;
+    gap: 2px 12px;
+    margin: 0 0 14px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    border: 2px dashed rgb(216 210 200 / 0.45);
   }
 
   .meta dt {
@@ -137,53 +136,65 @@ export const layout = false;
 
   .meta dd {
     margin: 0;
-    font-weight: 600;
     overflow-wrap: anywhere;
   }
 
   fieldset {
     display: grid;
-    gap: 0.3rem;
-    margin: 0;
-    padding: 0.8rem 0.9rem;
-    border: 1px solid rgb(255 255 255 / 0.3);
-    border-radius: 0.9rem;
+    gap: 2px;
+    margin: 0 0 14px;
+    padding: 6px 12px 8px;
+    border: 2px solid var(--ink);
   }
 
   legend {
-    padding: 0 0.3rem;
-    font: 600 0.78rem/1 system-ui, sans-serif;
-    letter-spacing: 0.04em;
+    padding: 0 6px;
+    font: 10px/1.4 var(--pixel);
+    color: var(--accent);
   }
 
   .scope {
     display: flex;
-    align-items: flex-start;
-    gap: 0.6rem;
+    align-items: center;
+    gap: 10px;
     min-height: 44px;
-    font: 400 0.9rem/1.5 system-ui, sans-serif;
+    font: inherit;
+    cursor: pointer;
   }
 
+  /* ドット絵ふうの四角いチェックボックス */
   .scope input {
-    margin-top: 0.25rem;
-    width: 1.1rem;
-    height: 1.1rem;
+    appearance: none;
     flex: none;
-    accent-color: #9fd3c7;
+    display: grid;
+    place-content: center;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    background: #000;
+    border: 2px solid var(--ink);
+    cursor: pointer;
+  }
+
+  .scope input::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    background: var(--accent);
+    transform: scale(0);
+  }
+
+  .scope input:checked::before {
+    transform: scale(1);
+  }
+
+  .scope input:disabled {
+    opacity: 0.6;
+    cursor: default;
   }
 
   .actions {
     display: grid;
-    gap: 0.6rem;
-  }
-
-  @media (prefers-contrast: more) {
-    .meta dt {
-      opacity: 1;
-    }
-
-    fieldset {
-      border-color: #fff;
-    }
+    gap: 10px;
   }
 </style>

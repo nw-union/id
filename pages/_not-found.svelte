@@ -5,14 +5,6 @@
   let { error: _error }: ErrorPageProps = $props();
 </script>
 
-<section class="card glass">
-  <h1>ページが見つかりません</h1>
-  <p class="lead">URL が間違っているか、ページが無くなりました。</p>
-  <a class="btn" href="/">トップへ戻る</a>
-</section>
-
-<style>
-  .btn {
-    justify-self: start;
-  }
-</style>
+<h1>NOT FOUND</h1>
+<p>ページが見つかりません。URL が間違っているか、ページが無くなりました。</p>
+<a class="btn" href="/">トップへ戻る</a>

@@ -46,58 +46,78 @@
   }
 </script>
 
-<section class="card glass">
-  <h1>サービスの登録</h1>
-  {#if !enabled}
-    <p class="lead">この環境では使えません（ADMIN_TOKEN か ADMIN_USER_IDS が設定されていません）。</p>
-  {:else if created}
-    <p class="lead">登録しました。<strong>client_secret はこの画面でしか見られません</strong>。サービスの環境変数に入れてください。</p>
-    <dl>
-      <dt>client_id</dt>
-      <dd><code>{created.client_id}</code></dd>
-      <dt>client_secret</dt>
-      <dd><code>{created.client_secret ?? "（なし）"}</code></dd>
-    </dl>
-    <a class="btn" href="/">トップへ戻る</a>
-  {:else}
-    <p class="lead">NWU のサービス（soko など）を、net でログインするクライアントとして登録します。同意画面は出ません。管理者のアカウントで、パスキーでログインし直してから 10 分以内に登録してください。</p>
-    <form onsubmit={register}>
-      <label class="field"><span>ADMIN_TOKEN</span><input type="password" bind:value={token} required autocomplete="off" /></label>
-      <label class="field"><span>名前</span><input bind:value={name} required /></label>
-      <label class="field"><span>リダイレクト先（コールバック）</span><input type="url" bind:value={redirectUri} required /></label>
-      <label class="field"><span>ログアウト後の戻り先</span><input type="url" bind:value={logoutUri} /></label>
-      <label class="field"><span>イベントの送り先（退会を知らせる）</span><input type="url" bind:value={eventsUri} /></label>
-      {#if error}
-        <p role="alert" class="error">{error}</p>
-      {/if}
-      <button type="submit" class="btn primary" disabled={pending}>{pending ? "登録しています…" : "登録する"}</button>
-    </form>
-  {/if}
-</section>
+<h1>REGISTER SERVICE</h1>
+{#if !enabled}
+  <p>この環境では使えません（ADMIN_TOKEN か ADMIN_USER_IDS が設定されていません）。</p>
+{:else if created}
+  <p>登録しました。<strong>client_secret はこの画面でしか見られません</strong>。サービスの環境変数に入れてください。</p>
+  <dl>
+    <dt>client_id</dt>
+    <dd><code>{created.client_id}</code></dd>
+    <dt>client_secret</dt>
+    <dd><code>{created.client_secret ?? "（なし）"}</code></dd>
+  </dl>
+  <a class="btn" href="/">トップへ戻る</a>
+{:else}
+  <p>NWU のサービス（soko など）を、net でログインするクライアントとして登録します。同意画面は出ません。管理者のアカウントで、パスキーでログインし直してから 10 分以内に登録してください。</p>
+  <form onsubmit={register}>
+    <label class="field"><span>ADMIN_TOKEN</span><input type="password" bind:value={token} required autocomplete="off" /></label>
+    <label class="field"><span>名前</span><input bind:value={name} required /></label>
+    <label class="field"><span>リダイレクト先（コールバック）</span><input type="url" bind:value={redirectUri} required /></label>
+    <label class="field"><span>ログアウト後の戻り先</span><input type="url" bind:value={logoutUri} /></label>
+    <label class="field"><span>イベントの送り先（退会を知らせる）</span><input type="url" bind:value={eventsUri} /></label>
+    {#if error}
+      <p role="alert" class="error">{error}</p>
+    {/if}
+    <button type="submit" class="btn primary" disabled={pending}>{pending ? "登録しています…" : "▶ 登録する"}</button>
+  </form>
+{/if}
 
 <style>
+  /* 色とフォントは共通レイアウト（pages/layout.svelte）の変数（--ink・--accent・--pixel）を使う */
   form {
     display: grid;
-    gap: 0.9rem;
+    gap: 12px;
+  }
+
+  form p {
+    margin: 0;
+  }
+
+  .field {
+    display: grid;
+    gap: 4px;
+  }
+
+  .field > span {
+    font: 10px/1.4 var(--pixel);
+  }
+
+  strong {
+    color: var(--accent);
+    font-weight: normal;
   }
 
   dl {
-    margin: 0;
     display: grid;
-    gap: 0.3rem;
+    gap: 2px;
+    margin: 0 0 14px;
   }
 
   dt {
-    font: 600 0.82rem/1.2 system-ui, sans-serif;
-    opacity: 0.85;
+    font: 10px/1.4 var(--pixel);
+    color: var(--accent);
   }
 
   dd {
-    margin: 0 0 0.6rem;
+    margin: 0 0 10px;
+    padding: 6px 10px;
+    background: #000;
+    border: 2px solid var(--ink);
     word-break: break-all;
   }
 
   code {
-    font: 500 0.9rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: 13px/1.5 ui-monospace, Menlo, monospace;
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-// 丸いアイコン。枠の色がユーザーのイメージカラー。
+// 四角いアイコン（トップのドット絵に合わせる）。枠の色がユーザーのイメージカラー。
 // image（URL）があればその画像、なければ（読み込みに失敗したときも）名前の頭文字を入れる
 let {
 	name,
@@ -34,15 +34,15 @@ const src = $derived(image && image !== failed ? image : null);
     display: inline-grid;
     place-items: center;
     flex: none;
+    box-sizing: border-box;
     width: var(--size);
     height: var(--size);
-    border-radius: 50%;
-    border: calc(var(--size) * 0.0525) solid var(--ring);
-    background: rgb(0 0 0 / 0.45);
-    color: #fff;
-    font: 600 calc(var(--size) * 0.42) / 1 system-ui, sans-serif;
-    text-shadow: none;
-    box-shadow: 0 0 calc(var(--size) * 0.4) color-mix(in srgb, var(--ring) 45%, transparent);
+    border: calc(var(--size) * 0.07) solid var(--ring);
+    background: #000;
+    color: #d8d2c8;
+    /* 頭文字はドット絵のフォント。かなや漢字は Press Start 2P にないので DotGothic16 で出す */
+    font: calc(var(--size) * 0.4) / 1 "Press Start 2P", "DotGothic16", ui-monospace, monospace;
+    box-shadow: calc(var(--size) * 0.06) calc(var(--size) * 0.06) 0 #000;
     overflow: hidden;
   }
 

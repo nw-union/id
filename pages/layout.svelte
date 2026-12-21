@@ -1,94 +1,139 @@
 <script lang="ts">
-import Brand from "../src/lib/components/Brand.svelte";
-import Stage from "../src/lib/components/Stage.svelte";
+  import type { Snippet } from "svelte";
 
-let { children } = $props();
+  let { children }: { children: Snippet } = $props();
 </script>
 
 <!--
-  アプリのページの共通の枠。ページを移動してもこのレイアウトは作り直されないので、
-  背景は途切れずに残り、中身だけが入れ替わる。
+  トップ（pages/index.svelte。全画面のアニメーションなので、このレイアウトを使わない）以外の画面の共通の枠。
+  見た目はトップのドット絵に合わせる。画面の真ん中に太い枠の箱を出し、内容が画面より高ければスクロールする。
+  中の h1・p・label・input・.btn・.error・.note の見た目もここで決める
 -->
-<Stage>
-  <div class="shell">
-    <div class="view">
-      <header class="top">
-        <a href="/" class="home" aria-label="NWU のトップへ"><Brand /></a>
-        <span class="sub">NWU のアカウント</span>
-      </header>
-      <main>
-        {@render children()}
-      </main>
-    </div>
-  </div>
-</Stage>
+<div class="screen">
+  <main class="window">
+    {@render children()}
+  </main>
+</div>
 
 <style>
-  /* 内容の量に関わらず常に画面いっぱい */
-  .shell {
-    position: absolute;
+  /* 変数はこの枠の中だけで使う（ほかのページの CSS とぶつけない） */
+  .screen {
+    position: fixed;
     inset: 0;
-    display: grid;
-    grid-template-rows: 1fr;
-  }
-
-  .view {
-    /* 内容の横幅の最大値。これより広い画面では、内容を真ん中に寄せる（背景は画面いっぱいのまま） */
-    --content-max: 720px;
-    --gutter: 1.25rem; /* 狭い画面での左右の余白 */
     overflow-y: auto;
-    overscroll-behavior-y: contain;
-    /* スクロールバーが出ても、左右の余白が変わらず真ん中がずれないようにする */
-    scrollbar-gutter: stable both-edges;
-    /* 左右は、広い画面では（画面の幅 − 最大値）の半分を余白にして中身を中央に置く */
-    padding-top: calc(env(safe-area-inset-top) + 1rem);
-    padding-bottom: calc(env(safe-area-inset-bottom) + 3rem);
-    padding-left: max(calc(env(safe-area-inset-left) + var(--gutter)), calc((100% - var(--content-max)) / 2));
-    padding-right: max(calc(env(safe-area-inset-right) + var(--gutter)), calc((100% - var(--content-max)) / 2));
-    /* 中身だけを画面遷移のアニメーション（クロスフェード）の対象にする */
-    view-transition-name: view;
+    display: grid;
+    /* 内容が低ければ上下の真ん中、高ければ上から並べてスクロール */
+    align-content: safe center;
+    justify-items: center;
+    padding: calc(env(safe-area-inset-top) + 28px) 14px calc(env(safe-area-inset-bottom) + 28px);
+    background: var(--bg);
+    color: var(--ink);
+    color-scheme: dark;
+    font: 13px/1.9 "DotGothic16", ui-monospace, monospace;
+    --bg: #1a1a1e;
+    --ink: #d8d2c8;
+    --accent: #f2d889;
+    --pixel: "Press Start 2P", ui-monospace, Menlo, Consolas, monospace;
+  }
+  .screen :global(*) {
+    box-sizing: border-box;
   }
 
-  .top {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    margin-bottom: 1.5rem;
+  /* トップの ABOUT のポップアップと同じ、太い枠の箱 */
+  .window {
+    width: min(100%, 400px);
+    padding: 19px 19px 17px;
+    background: var(--bg);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 #000;
   }
 
-  .home {
+  .window :global(h1) {
+    margin: 0 0 12px;
+    font: 14px/1.4 var(--pixel);
+    color: var(--accent);
+  }
+
+  .window :global(p) {
+    margin: 0 0 14px;
+  }
+
+  /* 入力欄の見出し（for で入力欄を指すもの。入力欄を包むラベルは各ページで決める） */
+  .window :global(label[for]) {
+    font: 10px/1.4 var(--pixel);
+  }
+
+  /* 文字の入力欄（チェックボックスなどは除く） */
+  .window :global(input:where(:not([type]), [type="text"], [type="password"], [type="url"])) {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+    font: 15px/1 "DotGothic16", sans-serif;
+    color: var(--ink);
+    background: #000;
+    border: 2px solid var(--ink);
+    border-radius: 0;
+  }
+
+  /* トップの LOGIN・ABOUT と同じ、四角いボタン */
+  .window :global(.btn) {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    color: inherit;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    background: var(--bg);
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    box-shadow: 3px 3px 0 #000;
     text-decoration: none;
-    border-radius: 0.6rem;
+    cursor: pointer;
+  }
+  .window :global(.btn.primary) {
+    border-width: 3px;
+  }
+  .window :global(.btn:hover) {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .window :global(.btn:active) {
+    transform: translate(3px, 3px);
+    box-shadow: none;
+  }
+  .window :global(.btn:disabled) {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .window :global(.btn:disabled:hover) {
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .window :global(.btn:disabled:active) {
+    transform: none;
+    box-shadow: 3px 3px 0 #000;
   }
 
-  .home:focus-visible {
-    outline: 2px solid rgb(255 255 255 / 0.8);
-    outline-offset: 4px;
+  .window :global(.error) {
+    font-size: 12px;
+    color: #ffb3b3;
   }
 
-  .sub {
-    padding-left: 0.8rem;
-    border-left: 1px solid rgb(255 255 255 / 0.3);
-    color: rgb(255 255 255 / 0.7);
-    font: 500 0.8rem/1.2 system-ui, sans-serif;
-    letter-spacing: 0.06em;
+  .window :global(.note) {
+    font-size: 12px;
+    opacity: 0.8;
   }
 
-  /* アニメーションは短く。待たされている感じを出さない */
-  :global(::view-transition-old(view)),
-  :global(::view-transition-new(view)) {
-    animation-duration: 120ms;
+  :global(body) {
+    margin: 0;
+    background: #1a1a1e;
   }
 
-  /* 「視差効果を減らす」設定のときは、画面遷移のクロスフェードもしない */
-  @media (prefers-reduced-motion: reduce) {
-    :global(::view-transition-old(view)),
-    :global(::view-transition-new(view)) {
-      animation: none;
-    }
+  .screen :global(:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
   }
 </style>
