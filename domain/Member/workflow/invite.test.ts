@@ -240,7 +240,7 @@ describe("checkInvite", () => {
     // Assert:
     expect(unwrapErr(actual)).toMatchObject({
       type: "ValidationError",
-      issues: { token: ["招待コードが正しくないか、期限切れです"] },
+      details: ["token: 招待コードが正しくないか、期限切れです"],
     });
   });
 });
@@ -378,7 +378,7 @@ describe("ensureIssued", () => {
     const actual = ensureIssued(false);
 
     // Assert:
-    expect(unwrapErr(actual)).toEqual({
+    expect(unwrapErr(actual)).toMatchObject({
       type: "ConflictError",
       message: "招待の発行上限に達しています",
     });
@@ -395,9 +395,9 @@ describe("ensureUsable", () => {
     const actual = ensureUsable(false);
 
     // Assert:
-    expect(unwrapErr(actual).issues).toEqual({
-      token: ["招待コードが正しくないか、期限切れです"],
-    });
+    expect(unwrapErr(actual).details).toEqual([
+      "token: 招待コードが正しくないか、期限切れです",
+    ]);
   });
 });
 
@@ -430,9 +430,9 @@ describe("validateToken", () => {
     const actual = validateToken(input);
 
     // Assert:
-    expect(unwrapErr(actual).issues).toEqual({
-      token: ["招待コードが正しくないか、期限切れです"],
-    });
+    expect(unwrapErr(actual).details).toEqual([
+      "token: 招待コードが正しくないか、期限切れです",
+    ]);
   });
 });
 
@@ -450,8 +450,6 @@ describe("validateInviteId", () => {
     const actual = validateInviteId(input);
 
     // Assert:
-    expect(unwrapErr(actual).issues).toEqual({
-      id: ["id が正しくありません"],
-    });
+    expect(unwrapErr(actual).details).toEqual(["id: id が正しくありません"]);
   });
 });

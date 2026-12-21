@@ -3,21 +3,21 @@
 import { match, P } from "@nw-union/nw-utils/lib/match";
 import type { ResultAsync } from "@nw-union/nw-utils/lib/rslt";
 import type { Context } from "hono";
-import type { AppError, ValidationError } from "../../domain/shared/error.ts";
+import {
+  type AppError,
+  firstDetail,
+  isInternalError,
+} from "../../domain/shared/error.ts";
 import { log } from "../log/log.ts";
 import { logAppError } from "../log/logger.ts";
 
 const INTERNAL_MESSAGE =
   "サーバーでエラーが発生しました。時間をおいて、もう一度お試しください";
 
-// 画面に出すのは、最初の項目の最初のエラー
-const firstIssue = (e: ValidationError) =>
-  Object.values(e.issues)[0]?.[0] ?? e.message;
-
 export const errorResponse = (c: Context, e: AppError) =>
   match(e)
     .with({ type: "ValidationError" }, (e) =>
-      c.json({ error: "invalid_request", message: firstIssue(e) }, 400),
+      c.json({ error: "invalid_request", message: firstDetail(e) }, 400),
     )
     .with({ type: "NotFoundError" }, (e) =>
       c.json({ error: "not_found", message: e.message }, 404),
@@ -43,7 +43,7 @@ export const errorResponse = (c: Context, e: AppError) =>
  * ページの loader で, エラーを例外にする (Void のエラー画面に任せる). 内部のエラーの内容はログにだけ残す
  */
 export const throwError = (e: AppError): never => {
-  if ("cause" in e) logAppError(log(), e);
+  if (isInternalError(e)) logAppError(log(), e);
   throw new Error(`${e.type}: ${e.message}`);
 };
 

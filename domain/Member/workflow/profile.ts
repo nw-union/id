@@ -74,7 +74,7 @@ const validateName = (
   name === undefined
     ? ok(undefined)
     : rslt.pipe(
-        newUserName(name, "name"),
+        newUserName(name),
         rslt.mapErr(() =>
           newValidationErrorWithMessage(
             "name",
@@ -89,7 +89,7 @@ const validateColor = (
   color === undefined || color === null
     ? ok(color)
     : rslt.pipe(
-        newHexColor(color, "color"),
+        newHexColor(color),
         rslt.mapErr(() =>
           newValidationErrorWithMessage(
             "color",

@@ -16,7 +16,7 @@
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.31",
     "@better-auth/passkey": "1.7.31",
-    "@nw-union/nw-utils": "^0.0.11",
+    "@nw-union/nw-utils": "^0.1.1",
     "better-auth": "1.7.31",
     "hono": "^4.13.23",
     "jose": "^6.3.0",

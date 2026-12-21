@@ -17,20 +17,24 @@ export const newLogger = (adapter?: string, level?: string): Logger => {
 
 /**
  * 内部のエラー（DB・ストレージ・外部サービス）をログに残す. 画面には出さない.
- * nw-utils のロガーは nw-utils のエラーを受け取るので, システム起因の SystemError にして, 元の例外のスタックを付ける
+ * nw-utils のロガーは, まだ lib/err ではなくルートのエラー（SystemError など）を受け取るので, SystemError に包む.
+ * スタックは元の例外（cause）のものを付ける. cause が Error でなければ, 文字列にして details に入れ,
+ * エラーそのもののスタックを付ける
  */
 export const logAppError = (log: Logger, e: AppError) => {
-  const cause = "cause" in e ? e.cause : undefined;
+  const cause = e.cause;
   log.error(
     `${e.type}: ${e.message}`,
     new SystemError(
       e.message,
-      [e.type],
-      cause === undefined
-        ? undefined
-        : cause instanceof Error
-          ? cause
-          : new Error(String(cause)),
+      [
+        e.type,
+        ...e.details,
+        ...(cause === undefined || cause instanceof Error
+          ? []
+          : [`cause: ${String(cause)}`]),
+      ],
+      cause instanceof Error ? cause : e,
     ),
   );
 };
