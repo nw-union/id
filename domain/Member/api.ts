@@ -283,13 +283,6 @@ export type ListConnectedAppsQuery = { userId: string };
 export type ConnectedAppsView = { apps: ConnectedAppDto[] };
 
 /**
- * 自社のサービス (net でログインするサービス) の一覧. トップの ACCOUNT の SERVICES に出す
- */
-type ListServices = () => ResultAsync<ServicesView, AppError>;
-
-export type ServicesView = { services: ServiceDto[] };
-
-/**
  * 自社のサービスの origin の一覧. ログインの戻り先・ログアウト後の戻り先として許可する (auth.ts の validateRedirectUri)
  *
  * 自社のサービスに登録した戻り先・ログアウト後の戻り先の origin
@@ -329,7 +322,6 @@ export interface MemberUsecase {
   hasPasskey: HasPasskey;
   getAvatarFile: GetAvatarFile;
   listConnectedApps: ListConnectedApps;
-  listServices: ListServices;
   listFirstPartyOrigins: ListFirstPartyOrigins;
 }
 
@@ -385,16 +377,4 @@ export type ConnectedAppDto = {
   scopes: string[];
   consentedAt: string;
   lastUsedAt: string | null;
-};
-
-/**
- * ServiceDto 自社のサービス
- *
- * URL は http(s) のものだけ (リンクにするため)
- */
-export type ServiceDto = {
-  clientId: string;
-  name: string;
-  description: string | null;
-  url: string | null;
 };

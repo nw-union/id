@@ -31,9 +31,6 @@ const APP: ConnectedApp = {
 const SOKO: FirstPartyService = {
   type: "FirstPartyService",
   clientId: mustVo(newOAuthClientId("soko")),
-  name: "soko",
-  description: "NWU の動画を見る",
-  uri: "https://soko.nw-union.net/",
   redirectUris: ["https://soko.nw-union.net/auth/callback"],
   postLogoutRedirectUris: ["https://soko.nw-union.net/"],
 };
@@ -193,49 +190,11 @@ describe("collectFirstPartyOrigins", () => {
       "https://foo.nw-union.net",
     ]);
   });
-
-  it("サービスのトップの URL (uri) は含めない", () => {
-    const actual = collectFirstPartyOrigins([
-      {
-        ...SOKO,
-        uri: "https://other.example/",
-        redirectUris: [],
-        postLogoutRedirectUris: [],
-      },
-    ]);
-    expect(actual).toEqual([]);
-  });
 });
 
 // ----------------------------------------------------------------------------
-// listServices・listFirstPartyOrigins
+// listFirstPartyOrigins
 // ----------------------------------------------------------------------------
-describe("listServices", () => {
-  it("自社のサービスを, 画面に出す形で返す", async () => {
-    const actual = await newFakes().wf.listServices();
-    expect(unwrap(actual)).toEqual({
-      services: [
-        {
-          clientId: "soko",
-          name: "soko",
-          description: "NWU の動画を見る",
-          url: "https://soko.nw-union.net/",
-        },
-      ],
-    });
-  });
-
-  it("登録がなければ空", async () => {
-    const actual = await newFakes({ services: [] }).wf.listServices();
-    expect(unwrap(actual)).toEqual({ services: [] });
-  });
-
-  it("DB のエラーはそのまま返す", async () => {
-    const actual = await newFakes({ fail: true }).wf.listServices();
-    expect(unwrapErr(actual).type).toBe("DatabaseError");
-  });
-});
-
 describe("listFirstPartyOrigins", () => {
   it("自社のサービスの origin を返す", async () => {
     const actual = await newFakes().wf.listFirstPartyOrigins();

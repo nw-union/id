@@ -4,13 +4,11 @@ import type {
   ConnectedAppDto,
   InviteDto,
   ProfileDto,
-  ServiceDto,
   ValidateSignUpEvt,
 } from "./api.ts";
 import { isAvatarPath, isHexColor } from "./rule.ts";
 import type {
   ConnectedApp,
-  FirstPartyService,
   IssuedInvite,
   Profile,
   ValidatedProfile,
@@ -104,17 +102,4 @@ export const convToConnectedAppDto = (a: ConnectedApp): ConnectedAppDto => ({
   scopes: a.scopes,
   consentedAt: a.consentedAt.toISOString(),
   lastUsedAt: a.lastUsedAt?.toISOString() ?? null,
-});
-
-// ----------------------------------------------------------------------------
-// 自社のサービス
-// ----------------------------------------------------------------------------
-/**
- * 自社のサービスを, 画面に出す形にする. 名前がなければクライアント ID. URL は http(s) のものだけ (リンクにするため)
- */
-export const convToServiceDto = (s: FirstPartyService): ServiceDto => ({
-  clientId: s.clientId,
-  name: s.name ?? s.clientId,
-  description: s.description,
-  url: s.uri !== null && isHttpUrl(s.uri) ? s.uri : null,
 });

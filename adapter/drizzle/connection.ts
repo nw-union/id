@@ -38,45 +38,19 @@ export const parseScopes = (raw: string | null): string[] => {
   return typeof v === "string" ? v.split(" ").filter((s) => s !== "") : [];
 };
 
-/**
- * better-auth の JSON の列 (metadata). parseScopes と同じく何重の JSON の文字列でも解く. オブジェクトでなければ空
- */
-export const parseMetadata = (raw: string | null): Record<string, unknown> => {
-  let v: unknown = raw;
-  for (let i = 0; i < 3 && typeof v === "string"; i++) {
-    try {
-      v = JSON.parse(v);
-    } catch {
-      break;
-    }
-  }
-  return typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : {};
-};
-
 type ServiceRow = {
   clientId: string;
-  name: string | null;
-  uri: string | null;
   redirectUris: string | null;
   postLogoutRedirectUris: string | null;
-  metadata: string | null;
 };
 
-const toFirstPartyService = (r: ServiceRow): FirstPartyService => {
-  const description = parseMetadata(r.metadata).description;
-  return {
-    type: "FirstPartyService",
-    clientId: mustVo(newOAuthClientId(r.clientId)),
-    name: r.name,
-    description: typeof description === "string" ? description : null,
-    uri: r.uri,
-    // 文字列の配列の列なので, スコープと同じ形で入っている
-    redirectUris: parseScopes(r.redirectUris),
-    postLogoutRedirectUris: parseScopes(r.postLogoutRedirectUris),
-  };
-};
+const toFirstPartyService = (r: ServiceRow): FirstPartyService => ({
+  type: "FirstPartyService",
+  clientId: mustVo(newOAuthClientId(r.clientId)),
+  // 文字列の配列の列なので, スコープと同じ形で入っている
+  redirectUris: parseScopes(r.redirectUris),
+  postLogoutRedirectUris: parseScopes(r.postLogoutRedirectUris),
+});
 
 const toConnectedApp = (r: Row): ConnectedApp => ({
   type: "ConnectedApp",
@@ -139,10 +113,9 @@ export const newConnectionRepository = (
     stepAsync(
       query("listFirstPartyServices", () =>
         db.all<ServiceRow>(
-          sql`SELECT clientId, name, uri, redirectUris, postLogoutRedirectUris, metadata
+          sql`SELECT clientId, redirectUris, postLogoutRedirectUris
               FROM oauthClient
-              WHERE skipConsent = 1 AND (disabled IS NULL OR disabled = 0)
-              ORDER BY name, clientId`,
+              WHERE skipConsent = 1 AND (disabled IS NULL OR disabled = 0)`,
         ),
       ),
       (rows) => rows.map(toFirstPartyService),

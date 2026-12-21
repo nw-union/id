@@ -9,9 +9,6 @@
   import { authClient, isPasskeyCancelled } from "../src/lib/client/auth-client";
   import Account from "../src/lib/components/Account.svelte";
   import { type Scene, startScene } from "../src/lib/pixel-dog/scene";
-  import type { Props } from "./index.server";
-
-  let { services }: Props = $props();
 
   let canvas: HTMLCanvasElement;
   let about: HTMLDialogElement;
@@ -171,7 +168,7 @@
       <h2 id="account-title" tabindex="-1" autofocus>NWU ACCOUNT</h2>
       <div class="body">
         {#if accountOpen}
-          <Account {services} />
+          <Account />
         {/if}
       </div>
     </div>

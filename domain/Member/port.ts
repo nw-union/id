@@ -128,6 +128,6 @@ export interface ConnectionRepositoryPort {
     session: SessionId,
   ): ResultAsync<void, AppError>;
 
-  // 自社のサービス (同意画面を出さない, 止めていないクライアント) の一覧 (名前の順)
+  // 自社のサービス (同意画面を出さない, 止めていないクライアント) の一覧
   listFirstPartyServices(): ResultAsync<FirstPartyService[], AppError>;
 }
