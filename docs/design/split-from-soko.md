@@ -375,7 +375,7 @@ net 側の流れ: `/migrate?code=…` の画面 → `POST /api/auth/migrate/rede
 
 ### 7.0 自社のサービスの登録
 
-soko などの自社のサービスは、DCR ではなく、エンジニアが `scripts/register-client.mjs` で DB に直接登録する（2026-12-22 に、管理用の画面 `/admin/clients` と `ADMIN_TOKEN`・`ADMIN_USER_IDS` をやめて変えた。登録は soko をつなぐときの 1 回くらいなので、画面と API を持つより、本番の DB に書ける人だけができる方が簡単で守りも固い）。クライアントの決まりはスクリプトにコードで書き、`client_secret` だけをスクリプトが作って 1 回表示する（DB にはハッシュだけ）。better-auth のクライアントの管理の API は `clientPrivileges: () => false` で誰にも許さない。クライアントは `referenceId = "nwu"` にして、人に結び付けない（`oauthClient.userId` は ON DELETE CASCADE で、その人の退会でクライアントが消えるため）。`skip_consent`（同意画面を出さない）・`enable_end_session`・`require_pkce`・`client_secret_basic`・scope `openid profile offline_access` で作り、`events_uri` を `metadata` に持つ。`redirect_uris` は `SOKO_ORIGIN` など自社の origin だけ（`server/oauth/redirect.ts`）。
+soko などの自社のサービスは、DCR ではなく、エンジニアが `scripts/register-client.mjs` で DB に直接登録する（2026-12-22 に、管理用の画面 `/admin/clients` と `ADMIN_TOKEN`・`ADMIN_USER_IDS` をやめて変えた。登録は soko をつなぐときの 1 回くらいなので、画面と API を持つより、本番の DB に書ける人だけができる方が簡単で守りも固い）。自社のサービスの一覧は DB が正で、ログインの戻り先の許可とトップの SERVICES の欄は DB の登録から作る（2026-12-22。それまでは env `SOKO_ORIGIN` から作っていた。サービスを足すのに net のデプロイも環境変数も要らないようにした）。soko の MCP のリソースだけは、MCP のスコープと同じく soko の API の決まりとしてコードに書く。クライアントの決まりはスクリプトにコードで書き、`client_secret` だけをスクリプトが作って 1 回表示する（DB にはハッシュだけ）。better-auth のクライアントの管理の API は `clientPrivileges: () => false` で誰にも許さない。クライアントは `referenceId = "nwu"` にして、人に結び付けない（`oauthClient.userId` は ON DELETE CASCADE で、その人の退会でクライアントが消えるため）。`skip_consent`（同意画面を出さない）・`enable_end_session`・`require_pkce`・`client_secret_basic`・scope `openid profile offline_access` で作り、`events_uri` を `metadata` に持つ。`redirect_uris` は `SOKO_ORIGIN` など自社の origin だけ（`server/oauth/redirect.ts`）。
 
 net からログアウトすると（`session.delete.before`）、そのセッションで自社のサービスに出したリフレッシュトークンを消す（`offline_access` のトークンはセッションが消えても残るため）。サービス側は次の更新（4.3）でログアウトになる。パスキーを作っていない人は authorize から `/welcome` に回し、作ってから authorize に戻す。
 
@@ -491,7 +491,7 @@ soko/
 ## 9. 未決事項
 
 1. **パスキーの移行方式**（いまは移行の仕組みを作らない。6 章）: 6.1 の A（作り直し）で良いか。間に合わなかった人の扱い（視聴記録を諦めて招待し直す、で良いか）
-2. **ドメイン**: `net.nw-union.net` で良いか
+2. **ドメイン**: ~~`net.nw-union.net` で良いか~~ → `id.nw-union.net` にした（2026-12-22）。ID 基盤だと一目で分かり、パスキーの確認画面にもこの名前が出る。rpID は `id.nw-union.net` で、ほかのサブドメインからは使えない（6.1 の C の問題は起きない）。Cloudflare の Worker は `id`（D1 は `id-db`、R2 は `id-storage`）。この文書の `net.nw-union.net` は `id.nw-union.net` と読み替える
 3. **プロフィールの持ち主**: 名前・色・アイコンを net に置く前提にしたが、「色」は soko だけのものとして soko に残す手もある
 4. **Webhook とキューのどちらで送るか**: まずは outbox + cron を推奨（送るのは `user.deleted` だけなので、頻度はごく低い）
 5. **共通コード**: しばらくコピーで良いか（`domain/shared/error.ts`・`vo.ts`・`lib/`）

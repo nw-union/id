@@ -11,7 +11,7 @@ NWU のメンバー管理・認証（OIDC）基盤
 
 | Name       | URL                               |
 | :--------- | :-------------------------------- |
-| Production | https://net.nw-union.workers.dev（独自のドメインは未定） |
+| Production | https://id.nw-union.net |
 | Local      | http://localhost:5173             |
 
 <br />
@@ -68,7 +68,7 @@ net のアカウントのことは、すべて net のトップ（`/`）の **AC
 - **LOGIN**（ログイン前）: その場でパスキーでログインし、ACCOUNT のポップアップを開く
 - **ACCOUNT**（ログイン後）: NWU ACCOUNT のポップアップ（`src/lib/components/Account.svelte`）。`/#account` で開くと、最初から開く。サービスからは、このリンクで net のアカウントの画面に来る
   - プロフィール: アイコン画像・名前・イメージカラーの表示と編集
-  - SERVICES: net でログインするサービス（soko）へのリンク
+  - SERVICES: net でログインするサービス（DB に登録した自社のサービス）へのリンク
   - INVITES: 招待リンクの発行（リンクは発行した直後だけ見せる）・一覧・未使用の取り消し
   - PASSKEYS: パスキーの一覧・追加・削除
   - ログアウト・退会
@@ -101,7 +101,7 @@ net のアカウントのことは、すべて net のトップ（`/`）の **AC
 
 - グラントは `authorization_code` と `refresh_token` だけ（`client_credentials` は使わない）
 - 外部のアプリは `account` スコープを要求できない。DCR で許すスコープに入れず、リソースも登録のときに結び付けたクライアントにしか出さない（`enforcePerClientResources`）ので、二重に締め出される
-- リダイレクト先は、登録どおりであることに加えて許可リストで絞る（`server/oauth/redirect.ts`）: 自社のサービスの origin（`SOKO_ORIGIN`）、`claude.ai`・`claude.com`・`chatgpt.com`・`chat.openai.com`、Muse の固定の URL、HTTP のループバック。認証情報やフラグメントの付いた URL は拒否する
+- リダイレクト先は、登録どおりであることに加えて許可リストで絞る（`server/oauth/redirect.ts`）: 自社のサービスの origin（DB に登録した自社のクライアントの戻り先から作る）、`claude.ai`・`claude.com`・`chatgpt.com`・`chat.openai.com`、Muse の固定の URL、HTTP のループバック。認証情報やフラグメントの付いた URL は拒否する
 
 ### ログイン（自社のサービス）
 
@@ -304,26 +304,42 @@ bun run deploy     # Cloudflare Workers（nw-union のアカウント）に出�
 | :-- | :-- |
 | `BETTER_AUTH_SECRET` | better-auth の秘密鍵 |
 | `NET_ORIGIN` | net の origin（イベントの `iss`） |
-| `SOKO_ORIGIN` | soko の origin。リダイレクト先として許可し、MCP のリソース（`<soko>/api/mcp`）にする |
 | `EVENT_SIGNING_KEY` | イベントの署名鍵（ES256 の秘密鍵の JWK）。`bun scripts/generate-event-key.mjs` で作る |
 | `LOG_ADAPTER`・`LOG_LEVEL` | ログの出力先（json / console）と最小レベル |
+
+### デプロイ
+
+公開先は `https://id.nw-union.net` だけ（`void.config.ts` の `cloudflare.routes`）。workers.dev の URL は閉じている。
+Cloudflare の Worker の名前は `id`（D1 は `id-db`、R2 は `id-storage`）。
+net は OIDC の発行者（`iss`）とパスキーの rpID をリクエストのホスト名から決めるので、URL が 2 つあると、発行者もパスキーも 2 つに分かれてしまう。
+rpID は `id.nw-union.net` なので、ほかのサブドメイン（`soko.nw-union.net` など）からは net のパスキーを使えない。最初のメンバーがパスキーを作った後は、ドメインを変えると全員がパスキーを作り直すことになる。
+
+```sh
+bunx void cloudflare login
+bun run deploy                                   # D1・R2 を作り、マイグレーションを流し、ドメインを付ける
+bun scripts/generate-event-key.mjs               # イベントの署名鍵を作る
+bunx void secret put EVENT_SIGNING_KEY           # ↑ の秘密鍵
+bunx void secret put NET_ORIGIN                  # https://id.nw-union.net
+bun scripts/create-invite.mjs --remote           # 最初のメンバーの招待リンク（net を一度開いてから）
+```
 
 ### サービスの登録
 
 自社のサービス（soko など）は、エンジニアがスクリプトで DB に直接登録する。登録の画面と API は持たない。
+自社のサービスの一覧は DB（`oauthClient` の同意画面を出さないクライアント）が正で、net はそこから、ログインの戻り先の許可（`auth.ts` の `validateRedirectUri`）とトップの SERVICES の欄を作る。サービスを足すのに net のデプロイも環境変数も要らない。
 
 ```sh
 bun scripts/register-client.mjs soko --remote   # 本番の DB に登録する（net を一度開いてから）
 ```
 
-1. クライアントの決まり（`client_id`・リダイレクト先・ログアウト後の戻り先・イベントの送り先）は、`scripts/register-client.mjs` の `CLIENTS` にコードで書く。変えるときは PR でレビューする
+1. クライアントの決まり（`client_id`・名前・SERVICES に出す説明・リダイレクト先・ログアウト後の戻り先・イベントの送り先）は、`scripts/register-client.mjs` の `CLIENTS` にコードで書く。変えるときは PR でレビューする
 2. スクリプトを実行すると、`client_secret` を作って 1 回だけ表示する。DB には better-auth と同じ形のハッシュ（SHA-256 の base64url）だけを置く
 3. 表示された `client_id`・`client_secret` をサービスの環境変数（secret）に入れる。`client_secret` はコードに書かない
-4. net の `SOKO_ORIGIN` を、サービスの origin にする（リダイレクト先の許可に使う）
 
 - もう一度実行すると、設定を書き直し、`client_secret` を作り直す（前の `client_secret` は使えなくなる）。削除は `bunx void db execute "DELETE FROM oauthClient WHERE clientId = '<client_id>'"`
 - 登録するクライアント: 同意画面を出さない（`skip_consent`）・PKCE 必須・`client_secret_basic`・scope は `openid profile offline_access account`・持ち主は NWU（`referenceId = "nwu"`）
 - アカウントの API（`<net>/api/account`）のリソースに結び付ける。ログインの authorize と token で `resource=<net>/api/account` を付けると、アクセストークンがこの API 用の JWT になる（ID トークン・リフレッシュトークンも一緒に出る）。このリソースの行は net が起動したときに作るので、net を一度開いてから実行する
+- soko の MCP のリソース（`https://soko.nw-union.net/api/mcp`）は、MCP のスコープと同じく soko の API の決まりなので、コード（`server/oauth/scope.ts` の `SOKO_MCP_RESOURCE`）に書く
 - better-auth の oauth-provider のテーブル（`oauthClient`・`oauthClientResource`）に直接書くので、better-auth を更新して列が変わったら、スクリプトも合わせる
 - better-auth のクライアントの管理の API（作成・変更・削除など）は、誰にも使わせない（`auth.ts` の `clientPrivileges`）。外部のアプリの DCR はこれまでどおり
 - リダイレクト先は https だけ。better-auth は web のクライアントに http の戻り先を許さないので、ローカルで soko とつなぐときは `auth.ts` に `allowInsecureRedirectUri` を足す必要がある
@@ -371,6 +387,8 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | WF | `revokeConnectedApp` | 外部のアプリ（MCP のクライアント）への許可を取り消す |
 | WF | `revokeSessionGrants` | net からログアウトしたとき、そのセッションで自社のサービスに出したリフレッシュトークンを消す |
 | Qry | `listConnectedApps` | 許可している外部のアプリの一覧 |
+| Qry | `listServices` | 自社のサービス（DB に登録した、同意画面を出さないクライアント）の一覧。トップの SERVICES に出す |
+| Qry | `listFirstPartyOrigins` | 自社のサービスの戻り先の origin。ログインの戻り先の許可リストに入れる |
 
 ### Event（サービスへのお知らせ）
 

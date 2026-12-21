@@ -1,12 +1,14 @@
 #!/usr/bin/env bun
 // 自社のサービス（soko など）を、net でログインする OIDC のクライアントとして DB に登録する（エンジニア用）。
-// クライアントの決まり（リダイレクト先・スコープなど）は、下の CLIENTS にコードで書く。変えるときは PR でレビューする。
+// 自社のサービスの一覧は DB（oauthClient の同意画面を出さないクライアント）が正で、net はそこから
+// ログインの戻り先の許可（auth.ts の validateRedirectUri）とトップの SERVICES の欄を作る。サービスを足すのに net のデプロイは要らない。
+// クライアントの決まり（リダイレクト先・説明など）は、下の CLIENTS にコードで書く。変えるときは PR でレビューする。
 //
 //   bun scripts/register-client.mjs soko [--remote] [--origin https://…] [--net-origin https://…]
 //
 // --remote      デプロイ済みの本番 DB に登録する（省略するとローカル DB）
-// --origin      サービスの origin（既定: CLIENTS の本番かローカルの値）。net の環境変数 SOKO_ORIGIN と同じにする
-// --net-origin  net の origin（既定: ローカルなら http://localhost:5173、--remote なら https://net.nw-union.workers.dev）
+// --origin      サービスの origin（既定: CLIENTS の本番かローカルの値）
+// --net-origin  net の origin（既定: ローカルなら http://localhost:5173、--remote なら https://id.nw-union.net）
 //
 // 同じ client_id がもうあれば、設定を書き直し、client_secret も作り直す（前の client_secret は使えなくなる）。
 // client_secret はこの画面に 1 回だけ表示する。DB には better-auth と同じ形のハッシュだけを置く。
@@ -23,6 +25,8 @@ import { accountResource, FIRST_PARTY_SCOPES } from "../server/oauth/scope.ts";
 const CLIENTS = {
 	soko: {
 		name: "soko",
+		// トップの ACCOUNT の SERVICES の欄に出す一言
+		description: "NWU の動画を見る",
 		// ローカルの http の戻り先は、better-auth が web のクライアントに許さない（https だけ。auth.ts に allowInsecureRedirectUri が要る）。
 		// ローカルで soko とつなぐときは、それを足してから使う
 		origin: { remote: "https://soko.nw-union.net", local: "http://127.0.0.1:5174" },
@@ -58,7 +62,7 @@ const origin = new URL(
 ).origin;
 const netOrigin = new URL(
 	option("net-origin") ??
-		(remote ? "https://net.nw-union.workers.dev" : "http://localhost:5173"),
+		(remote ? "https://id.nw-union.net" : "http://localhost:5173"),
 ).origin;
 const resource = accountResource(netOrigin);
 
@@ -120,13 +124,18 @@ const row = {
 	// 人ではなく NWU のもの（人に結び付けると、その人の退会でクライアントごと消える。oauthClient.userId は ON DELETE CASCADE）
 	referenceId: "nwu",
 	name: client.name,
+	// サービスのトップ。SERVICES の欄のリンクになる
+	uri: `${origin}/`,
 	redirectUris: client.redirectPaths.map((p) => `${origin}${p}`),
 	postLogoutRedirectUris: client.postLogoutRedirectPaths.map((p) => `${origin}${p}`),
 	tokenEndpointAuthMethod: "client_secret_basic",
 	applicationType: "web",
 	grantTypes: ["authorization_code", "refresh_token"],
 	responseTypes: ["code"],
-	metadata: { events_uri: `${origin}${client.eventsPath}` },
+	metadata: {
+		events_uri: `${origin}${client.eventsPath}`,
+		description: client.description,
+	},
 	createdAt: now,
 	updatedAt: now,
 };
@@ -159,4 +168,4 @@ console.log(`
   client_secret: ${clientSecret}
 
 client_secret は、もう一度は表示されません。サービスの環境変数（secret）にだけ入れてください。
-net の環境変数 SOKO_ORIGIN も ${origin} にしてください（リダイレクト先の許可に使う）。`);
+net のデプロイは要りません（戻り先の許可と SERVICES の欄は、DB のこの登録から作る）。`);

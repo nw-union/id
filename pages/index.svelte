@@ -11,7 +11,7 @@
   import { type Scene, startScene } from "../src/lib/pixel-dog/scene";
   import type { Props } from "./index.server";
 
-  let { sokoUrl }: Props = $props();
+  let { services }: Props = $props();
 
   let canvas: HTMLCanvasElement;
   let about: HTMLDialogElement;
@@ -170,7 +170,7 @@
       <h2 id="account-title">NWU ACCOUNT</h2>
       <div class="body">
         {#if accountOpen}
-          <Account {sokoUrl} />
+          <Account {services} />
         {/if}
       </div>
     </div>
