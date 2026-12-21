@@ -159,21 +159,20 @@ sequenceDiagram
     B->>N: 招待リンク /welcome?invite=… を開く
     Note over N: checkInvite で確かめる（ここでは使用済みにしない。リンクのプレビューで開かれても減らない）
     Note over B: 名前を入れて「パスキーを作って始める」を押す（ここからボタン 1 回）
-    B->>N: POST /api/invite/start
-    Note over N: もう一度 checkInvite で確かめ、短命（15 分）の HttpOnly Cookie に入れる
-    B->>N: sign-up（使い捨ての <UUID>@nwu.invalid ＋ ランダムなパスワード）
-    Note over N: user.create.before: validateSignUp → claimInvite（同時に使っても成功は 1 回）<br/>after: linkInvitedUser・招待の Cookie を消す
-    B->>N: パスキーを作る（作るまでほかの画面には出られない）
+    B->>N: sign-up（名前・招待のトークン invite・使い捨ての <UUID>@nwu.invalid ＋ ランダムなパスワード）
+    Note over N: user.create.before: validateSignUp → claimInvite（同時に使っても成功は 1 回）<br/>after: linkInvitedUser
+    B->>N: パスキーを作る
     N-->>B: トップのアカウントのポップアップ（/#account）
-    Note over N: パスキーを作ったことを、署名付きの Cookie に 30 日覚える（次から DB に聞かない）
 ```
 
 - **招待リンク**: `/welcome?invite=<トークン>`（`domain/Member/rule.ts` の `inviteUrl`）。トークンは 31 文字（紛らわしい文字を除いた英大文字と数字）から 16 文字（約 80 ビット）。リンクは発行した直後に 1 回だけ見せ、DB にはハッシュだけを置く。有効期限は 7 日。1 人が発行できるのは 3 回（`user.inviteLimit`。増やすときは DB を直接変える）。未使用なら取り消せて、枠が戻る
+- **招待のトークン**は sign-up の要求の本体（`invite`）で送る。better-auth は知らない項目を保存せずに無視し、`auth.ts` の hook が本体から読んで使用済みにする
+- **パスキーの作成をやめた人**（登録は済んだがパスキーが無い）は、トップ（`pages/index.server.ts`）とサービスへのログイン（`auth.ts` の `hooks.before`）で `/welcome` に戻し、パスキーを作ってもらう
 - **メール＋パスワード**はユーザーを作るためだけに使う。パスワードはブラウザが捨てるランダムな値で、誰も知らない。`/sign-in/email`・パスワードの変更とリセット・メールの確認などのエンドポイントは閉じている（`disabledPaths`）
 - **パスキー**は、端末の本人確認（生体認証・PIN。`userVerification: required`）と、発見可能なクレデンシャル（`residentKey: required`）を必須にする。ユーザー名を入れずにログインでき、端末を持っているだけでは通らない。rpID は net のホスト名
 - **ログインし直したばかりのセッション**（10 分以内。`FRESH_AGE_SECONDS`）でだけ、パスキーの追加・削除、退会、外部のアプリへの許可、サービスの登録ができる。セッションが盗まれても、パスキーを差し替えて乗っ取られないように
 - **最後のパスキー**は、画面だけでなくサーバー側でも削除させない（ログインの手段がなくなるため）
-- **プロフィール**: 名前は前後の空白を除いて 1〜30 文字。イメージカラーは `#rrggbb` だけ（style に埋め込むので、検証を通った値だけを保存する）。アイコンは JPEG・PNG・WebP の 2 MB まで（中身のバイト列で形式を確かめる）。R2 にランダムなキー（`<32 桁の 16 進>.jpg|png|webp`）で置き、キーを知らない人は辿り着けない
+- **プロフィール**: 変えるのはアカウントの API（`PATCH /api/account/profile`・`/api/account/avatar`）だけ。better-auth の `/update-user` は閉じ、`color` は登録でも設定させない（`input: false`）。名前は前後の空白を除いて 1〜30 文字。イメージカラーは `#rrggbb` だけ（style に埋め込むので、検証を通った値だけを保存する）。アイコンは JPEG・PNG・WebP の 2 MB まで（中身のバイト列で形式を確かめる）。R2 にランダムなキー（`<32 桁の 16 進>.jpg|png|webp`）で置き、キーを知らない人は辿り着けない
 
 ### 外部のアプリ（MCP）
 
@@ -262,11 +261,11 @@ sequenceDiagram
 | セッションを盗まれてパスキーを差し替えられる | パスキーの追加・削除と退会は、ログインし直したばかり（10 分以内）のセッションだけ | `auth.ts` の `freshAge`・`hooks.before` |
 | ログインの手段がなくなる | 最後のパスキーはサーバー側でも削除させない | `checkPasskeyDeletion` |
 | パスキーのないまま、ほかのサービスに入る | authorize を止めて `/welcome` へ回す | `auth.ts` の `hooks.before` |
-| ログインせずにページを見る | トップ・ログイン・登録（招待リンク）・同意・API・メタデータ・アイコン以外の `GET` のページは `/login` へ | `middleware/01.auth.ts` |
+| ログインせずに管理の画面を見る | ログインの要る画面（同意・サービスの登録）は、それぞれの loader で `/login` へ送る | `pages/oauth/consent.server.ts`・`pages/admin/clients.server.ts` |
 | 自社のクライアントを勝手に登録される（同意なしでログインさせられる） | `ADMIN_TOKEN`（定数時間で比べる）と、管理者（`ADMIN_USER_IDS`）がログインし直したばかりのセッションの両方が要る。どちらかが未設定なら誰も登録できない | `server/http/admin-token.ts` |
 | 別のサイトから、ログイン中の Cookie でアカウントの API を呼ばせる（CSRF） | Cookie で呼べるのは一部だけで、net 自身の画面からの要求（`Sec-Fetch-Site`・`Origin`）に限る | `server/http/account-api.ts` |
 | 認可コードを知らないサイトに渡す | リダイレクト先の許可リスト | `server/oauth/redirect.ts` |
-| 表示する値への注入 | 色・画像は検証してから style・src に埋め込む | `getDisplayUser`・`validateProfileUpdate` |
+| 表示する値への注入 | 色・画像は検証してから保存し、画面に出す前にもう一度確かめて style・src に埋め込む | `updateProfile`・`getDisplayUser` |
 | 総当たり | レート制限を DB で数える（Worker のインスタンスをまたいでも効く）。パスキーのログインは 1 分に 10〜20 回、登録は 1 時間に 10 回、DCR は 1 時間に 10 回 | `auth.ts` の `rateLimit` |
 | クリックジャッキング・XSS など | CSP（本番だけ）・`X-Frame-Options: DENY`・HSTS など | `middleware/00.security-headers.ts` |
 
@@ -348,9 +347,8 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 
 | 種類 | 名前 | 内容 |
 | :-- | :-- | :-- |
-| WF | `validateProfileUpdate` | プロフィール更新の入力を確かめる（better-auth の `updateUser` の手前） |
-| WF | `updateProfile` | 名前・イメージカラーを変える（アカウントの API） |
-| WF | `validateSignUp` | 登録の入力を確かめる |
+| WF | `updateProfile` | 名前・イメージカラーを変える（アカウントの API。プロフィールを変える唯一の入口） |
+| WF | `validateSignUp` | 登録の入力を確かめる（better-auth の sign-up の手前） |
 | WF | `changeAvatar` | アイコン画像を差し替える |
 | WF | `removeAvatar` | アイコン画像を外す |
 | WF | `cleanupDeletedUser` | 退会後の後始末（画像・未使用の招待） |
@@ -358,7 +356,7 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | WF | `checkOAuthConsent` | 外部のアプリへの許可の前に、ログインし直した直後か確かめる |
 | Qry | `getProfile` | 本人のプロフィール（アカウントの API） |
 | Qry | `getDisplayUser` | 画面に出すユーザー |
-| Qry | `hasPasskey` | パスキーを作ったか。未作成なら `/welcome` から出さず、サービスへのログイン（authorize）も止める |
+| Qry | `hasPasskey` | パスキーを作ったか。未作成ならトップとサービスへのログイン（authorize）から `/welcome` へ戻す |
 | Qry | `getAvatarFile` | アイコン画像のファイル（配信用） |
 
 ### Member / Connection（外部のアプリ・自社のサービス）

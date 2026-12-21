@@ -13,10 +13,6 @@ import {
   parseAdminUserIds,
 } from "./server/http/admin-token.ts";
 import { valueOrThrowAPIError } from "./server/http/auth-error.ts";
-import {
-  INVITE_COOKIE,
-  readInviteCookie,
-} from "./server/http/invite-cookie.ts";
 import { absoluteImage } from "./server/oauth/picture.ts";
 import { isAllowedRedirectUri } from "./server/oauth/redirect.ts";
 import {
@@ -40,8 +36,15 @@ import { onUserDeleted } from "./server/process/policy.ts";
 
 // ---- 招待トークン ----
 // 新規登録は、メンバーが発行した招待（invites テーブル）のトークンを持っている人だけができる。
-// トークンは /api/invite/start で検証され、短命の Cookie に入る。その後の sign-up でユーザーを作る。
-// ユーザー作成の直前（databaseHooks.user.create.before）で Cookie のトークンを使用済みにする。
+// 招待リンクの画面（pages/welcome.svelte）が、sign-up の要求の本体に invite（トークン）を入れて送る。
+// better-auth は知らない項目を保存せずに無視するので、ユーザー作成の直前（databaseHooks.user.create.before）で
+// 要求の本体から読んで使用済みにする。
+
+/**
+ * sign-up の要求の本体から, 招待トークンを読む
+ */
+const inviteToken = (ctx: { body?: unknown } | null | undefined): unknown =>
+  (ctx?.body as { invite?: unknown } | undefined)?.invite;
 
 /**
  * 環境変数を読む. Void の CLI（void db generate など）から auth.ts が読まれるときは環境変数を使えず例外になるので, undefined にする
@@ -96,6 +99,8 @@ export default defineAuth(({ defaults }) => {
     disabledPaths: [
       ...(defaults.disabledPaths ?? []),
       "/sign-in/email",
+      // プロフィールの変更は、アカウントの API（PATCH /api/account/profile）だけにする
+      "/update-user",
       "/change-password",
       "/change-email",
       "/verify-password",
@@ -120,7 +125,7 @@ export default defineAuth(({ defaults }) => {
         // パスキーでのログイン（チャレンジの発行と検証）
         "/passkey/generate-authenticate-options": { window: 60, max: 20 },
         "/passkey/verify-authentication": { window: 60, max: 10 },
-        // 登録（招待の Cookie があるときだけ通るが、念のため）
+        // 登録（招待のトークンがあるときだけ通るが、念のため）
         "/sign-up/email": { window: 60 * 60, max: 10 },
       },
     },
@@ -143,8 +148,8 @@ export default defineAuth(({ defaults }) => {
         },
       },
       additionalFields: {
-        // イメージカラー（#rrggbb）。プロフィールで本人が変更できる
-        color: { type: "string", required: false },
+        // イメージカラー（#rrggbb）。変えるのはアカウントの API（PATCH /api/account/profile）だけ
+        color: { type: "string", required: false, input: false },
         // 発行できる招待の数。本人は変えられない（input: false）。増やすときは DB を直接更新する。
         inviteLimit: {
           type: "number",
@@ -156,20 +161,10 @@ export default defineAuth(({ defaults }) => {
     },
     databaseHooks: {
       user: {
-        update: {
-          // 名前は前後の空白を除いて保存する。color は style に埋め込まれるので、形式が正しいものだけ保存する。
-          // 画像（image）はここでは設定できない（routes/api/account/avatar.ts だけが設定する）
-          before: async (data) => {
-            const validated = await valueOrThrowAPIError(
-              container().memberUsecase.validateProfileUpdate(data),
-            );
-            return { data: { ...data, ...validated } };
-          },
-        },
         create: {
           // 招待がないと新規ユーザーは作れない。入力が正しくないときに招待を無駄にしないよう、先に確かめる
           before: async (user, ctx) => {
-            // 登録時のメールアドレスは、ブラウザ（pages/join.svelte）が作る使い捨ての <UUID>@nwu.invalid だけ
+            // 登録時のメールアドレスは、ブラウザ（pages/welcome.svelte）が作る使い捨ての <UUID>@nwu.invalid だけ
             const validated = await valueOrThrowAPIError(
               container().memberUsecase.validateSignUp(user),
             );
@@ -177,7 +172,7 @@ export default defineAuth(({ defaults }) => {
             // 同じトークンで同時に登録されても、成功するのは 1 回だけ。理由は教えずに同じエラーにする
             await valueOrThrowAPIError(
               container().memberUsecase.claimInvite({
-                token: readInviteCookie(ctx?.request),
+                token: inviteToken(ctx),
               }),
             );
             return { data };
@@ -185,12 +180,10 @@ export default defineAuth(({ defaults }) => {
           after: async (user, ctx) => {
             await valueOrThrowAPIError(
               container().memberUsecase.linkInvitedUser({
-                token: readInviteCookie(ctx?.request),
+                token: inviteToken(ctx),
                 userId: user.id,
               }),
             );
-            // 使い終わった招待の Cookie は消す
-            ctx?.setCookie(INVITE_COOKIE, "", { path: "/", maxAge: 0 });
           },
         },
       },

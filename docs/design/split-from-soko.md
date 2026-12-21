@@ -78,7 +78,7 @@ Cookie は各サービスのホストだけのもの（`Domain` 属性を付け�
 | いまの soko | 行き先 | 備考 |
 | :-- | :-- | :-- |
 | `domain/Member`（招待: `issueInvite`・`revokeInvite`・`checkInvite`・`claimInvite`・`linkInvitedUser`・`listInvites`） | **net** | そのまま移す。発行・取り消し・一覧の画面は net の ACCOUNT のポップアップと soko（4.6）。招待リンクでの登録は net |
-| `domain/Member`（プロフィール: `validateProfileUpdate`・`validateSignUp`・`changeAvatar`・`removeAvatar`・`getAvatarFile`・`getDisplayUser`・`hasPasskey`） | **net** | soko は表示に要る値（名前・色・アイコンの URL）をセッションの Cookie に持つ（4.2）。編集の画面は soko に置き、net のアカウントの API（4.6）を呼ぶ |
+| `domain/Member`（プロフィール: `updateProfile`・`validateSignUp`・`changeAvatar`・`removeAvatar`・`getAvatarFile`・`getDisplayUser`・`hasPasskey`） | **net** | soko は表示に要る値（名前・色・アイコンの URL）をセッションの Cookie に持つ（4.2）。編集の画面は soko に置き、net のアカウントの API（4.6）を呼ぶ |
 | `domain/Member`（アカウント: `cleanupDeletedUser`・`checkPasskeyDeletion`・`checkOAuthConsent`） | **net** | `cleanupDeletedUser` は 2 つに割れる。net はアイコン・招待を消し、soko の分（購読・視聴記録）はイベントで soko が消す（5 章） |
 | `domain/Member`（接続中のアプリ: `listConnectedApps`・`revokeConnectedApp`） | **net** | OAuth のトークンを発行するのが net になるため。一覧と取り消しの画面は soko（4.6） |
 | `domain/Member`（`getMemberStatus`） | **soko** に残す | MCP のトークンを止めるのに使う。soko の `members`（3.3）にいるかで判断する |
@@ -155,7 +155,7 @@ sequenceDiagram
 
 - soko は **事前登録の confidential クライアント**（`client_id = soko`、シークレットは soko の secret に置く）。`skip_consent: true`（同じ運営者のサービスなので同意画面を出さない）。動的登録（DCR）は MCP のクライアント専用
 - soko が要求するスコープ: `openid profile`（＋ net 独自のクレーム `color`・`joined_at`）。`email` は使い捨ての値なので要求しない
-- soko の `middleware/01.auth.ts` の「未ログインなら `/login`」は「未ログインなら `/auth/login`（→ net）」に変わる。「パスキー未作成なら `/welcome`」は **net の責任**になり、soko からは消える（net はパスキーのない人の認可を完了させない）。`server/http/passkey-cookie.ts` も要らなくなる
+- soko の `middleware/01.auth.ts` の「未ログインなら `/login`」は「未ログインなら `/auth/login`（→ net）」に変わる。「パスキー未作成なら `/welcome`」は **net の責任**になり、soko からは消える（net はパスキーのない人の認可を完了させない）
 - RP の処理（認可リクエスト・state / nonce / PKCE・トークンの交換・ID トークンの検証）は `oauth4webapi`（OpenID の認定を受けた RP 用のライブラリ。Workers で動く）に任せる。`jose` だけで書くこともできるが、検証の漏れが怖いので使わない
 - ログアウト: soko の `sessions` の行と Cookie を消し、net の `end_session_endpoint` へ送る（RP-Initiated Logout）。net のセッションも消す
 
@@ -450,7 +450,7 @@ net/
     container.ts
     process/           退会・プロフィール変更 → イベントを積むポリシー
   pages/               login（パスキーでログイン）・welcome（招待リンクでの登録とパスキー作成）・index（トップ。にゅーチャンのページ。ABOUT と ACCOUNT（プロフィール・招待・パスキー・退会・サービスへのリンク）のポップアップ）・oauth/consent・admin/clients
-  routes/              /api/invite/start・/api/account/*（4.6）・/api/admin/clients・/api/events/jwks・/files/avatars/[key]・/.well-known/*
+  routes/              /api/account/*（4.6）・/api/admin/clients・/api/events/jwks・/files/avatars/[key]・/.well-known/*
   crons/               outbox の再送
 ```
 

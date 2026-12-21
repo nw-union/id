@@ -1,13 +1,7 @@
 import { match } from "@nw-union/nw-utils/lib/match";
 import { defineMiddleware } from "void";
 import { getUser } from "void/auth";
-import { env } from "void/env";
 import { container } from "../server/container.ts";
-import { valueOrThrow } from "../server/http/error.ts";
-import {
-  readPasskeyCookie,
-  writePasskeyCookie,
-} from "../server/http/passkey-cookie.ts";
 
 declare module "void" {
   interface CloudContextVariables {
@@ -36,42 +30,6 @@ export default defineMiddleware(async (c, next) => {
         )
     : null;
   c.set("shared", { auth: { user: displayUser } });
-
-  // アプリのページはログイン必須。ページごとに loader で確認しなくてよいようにここで止める。
-  // ログイン前でも開ける画面と API は除く
-  const path = c.req.path;
-  // ファイル（拡張子つき）や開発サーバーのモジュール（/pages/…、/src/…、/@vite/… など）も止めない。
-  // 止めるとログイン画面のスクリプトまで /login へのリダイレクトになり、画面が動かなくなる
-  const isFile =
-    /\.[a-z0-9]+$/i.test(path) ||
-    /^\/(@|pages\/|src\/|node_modules\/|__void)/.test(path);
-  const isPublic =
-    // トップ（にゅーチャンのページ）。ログイン前に見せる入口
-    path === "/" ||
-    path === "/login" ||
-    path === "/welcome" ||
-    // 外部のアプリ（MCP のクライアント）への許可の画面。未ログインならページの loader が /login へ送る
-    path === "/oauth/consent" ||
-    path.startsWith("/api/") ||
-    // OAuth・MCP のメタデータ（RFC 8414・RFC 9728）。MCP のクライアントがログインなしで読む
-    path.startsWith("/.well-known/") ||
-    // アイコン画像（ほかのサービスの画面からも読む）
-    path.startsWith("/files/") ||
-    isFile;
-  if (!isPublic && c.req.method === "GET") {
-    if (!user) return c.redirect("/login");
-    // パスキーがログインの唯一の手段。まだ作っていない（登録の途中の）人は、作るまで /welcome から出さない。
-    // 一度確かめたら Cookie に覚えておき、次からは DB に聞かない
-    if (!(await readPasskeyCookie(c, env.BETTER_AUTH_SECRET, user.id))) {
-      const { hasPasskey } = await valueOrThrow(
-        container().memberUsecase.hasPasskey({ userId: user.id }),
-      );
-      if (!hasPasskey) return c.redirect("/welcome");
-      await next();
-      // 応答ができてから付ける（ページの描画で作り直される応答にも残るように）
-      await writePasskeyCookie(c, env.BETTER_AUTH_SECRET, user.id);
-      return;
-    }
-  }
+  // ページごとのログインの確認は、それぞれの loader で行う（トップ・/welcome・/oauth/consent・/admin/clients）
   await next();
 });
