@@ -197,22 +197,8 @@ describe("updateProfile", () => {
 });
 
 // ----------------------------------------------------------------------------
-// validateProfileUpdate / validateSignUp
+// validateSignUp
 // ----------------------------------------------------------------------------
-describe("validateProfileUpdate", () => {
-  it("検証した値を, 送られてきた項目だけ返す", async () => {
-    // Act:
-    const actual = await newProfileWorkflow(
-      notUsedRepo,
-      clock,
-    ).validateProfileUpdate({
-      name: " たろう ",
-    });
-
-    // Assert:
-    expect(unwrap(actual)).toEqual({ name: "たろう" });
-  });
-});
 
 describe("validateSignUp", () => {
   const email = "4dde6d9e-55c0-4c17-ade9-06deb4dd224e@nwu.invalid";
@@ -221,11 +207,11 @@ describe("validateSignUp", () => {
     // Act:
     const actual = await newProfileWorkflow(notUsedRepo, clock).validateSignUp({
       email,
-      name: "ゲスト",
+      name: " たろう ",
     });
 
     // Assert:
-    expect(unwrap(actual)).toEqual({ name: "ゲスト" });
+    expect(unwrap(actual)).toEqual({ name: "たろう" });
   });
 
   it("メールアドレスが違う場合, 名前より先にメールアドレスのエラーを返す", async () => {

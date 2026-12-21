@@ -125,30 +125,15 @@ export const ensureProfileFound = (
 // 実装
 // ----------------------------------------------------------------------------
 /**
- * プロフィール. better-auth の手前のチェック (validate〜) もここに置く
+ * プロフィール. better-auth の登録の手前のチェック (validateSignUp) もここに置く
  */
 export const newProfileWorkflow = (
   r: Pick<ProfileRepositoryPort, "readProfile" | "updateProfile">,
   clock: ClockPort,
 ): Pick<
   MemberUsecase,
-  | "validateProfileUpdate"
-  | "updateProfile"
-  | "validateSignUp"
-  | "getProfile"
-  | "getDisplayUser"
+  "updateProfile" | "validateSignUp" | "getProfile" | "getDisplayUser"
 > => ({
-  /**
-   * プロフィールの更新で送られてきた値を確かめる
-   */
-  validateProfileUpdate: (cmd) =>
-    stepAsync(
-      // Step 1. バリデーション: Cmd -> ValidatedProfile
-      validateProfileInput(cmd),
-      // Step 2. イベント発行
-      convToProfileEvt,
-    ),
-
   /**
    * 名前・イメージカラーを変える (アカウントの API)
    */

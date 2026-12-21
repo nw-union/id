@@ -4,7 +4,6 @@
   import { authClient, isPasskeyCancelled } from "../src/lib/client/auth-client";
   import type { Props } from "./welcome.server";
 
-
   let { mode: initialMode, invite, returnTo }: Props = $props();
 
   // 登録が済んだら（パスキーの作成をやめたときなど）、パスキーを作るだけの状態にする
@@ -14,20 +13,10 @@
   let error = $state("");
   let pending = $state(false);
 
-  // 招待リンクで来た人を登録する（ログインした状態になる）。できたら true
+  // 招待リンクで来た人を登録する（ログインした状態になる）。できたら true。
+  // 招待のトークンは要求の本体の invite で送り、ユーザーを作るときに auth.ts が使用済みにする。
+  // メールアドレスとパスワードはユーザー作成に必要なだけの使い捨て。画面にも出さず、保存もしない
   async function signUp(): Promise<boolean> {
-    // 招待をサーバーの短命の Cookie に入れる。ユーザーを作るときに auth.ts がこれを使用済みにする
-    const started = await fetch("/api/invite/start", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: invite }),
-    });
-    if (!started.ok) {
-      const body = (await started.json().catch(() => null)) as { message?: string } | null;
-      error = body?.message ?? "招待を確認できませんでした。時間をおいて、もう一度お試しください";
-      return false;
-    }
-    // メールアドレスとパスワードはユーザー作成に必要なだけの使い捨て。画面にも出さず、保存もしない
     const id = crypto.randomUUID();
     const password = [...crypto.getRandomValues(new Uint8Array(32))]
       .map((b) => b.toString(16).padStart(2, "0"))
@@ -36,7 +25,8 @@
       email: `${id}@nwu.invalid`,
       password,
       name: name.trim(),
-    });
+      invite,
+    } as Parameters<typeof authClient.signUp.email>[0]);
     if (created.error) {
       // 名前の誤り・使えない招待は、サーバーの文言をそのまま出す
       error =
@@ -49,8 +39,24 @@
     return true;
   }
 
-  // 名前を決めて、この端末でパスキーを作る。パスキーがログインの唯一の手段なので、作るまでアプリには入れない
-  // （middleware/01.auth.ts がここへ戻す）
+  // 名前を保存する（パスキーの作成をやめて戻ってきた人）。プロフィールの変更はアカウントの API だけ（auth.ts）
+  async function saveName(): Promise<boolean> {
+    const res = await fetch("/api/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim() }),
+    }).catch(() => null);
+    if (res?.ok) return true;
+    const body = (await res?.json().catch(() => null)) as { message?: string } | null;
+    error =
+      res && res.status === 400 && body?.message
+        ? body.message
+        : "名前を保存できませんでした。もう一度お試しください";
+    return false;
+  }
+
+  // 名前を決めて、この端末でパスキーを作る。パスキーがログインの唯一の手段なので、作るまでほかの画面には出さない
+  // （トップ（pages/index.server.ts）とサービスへのログイン（auth.ts）がここへ戻す）
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     error = "";
@@ -58,13 +64,7 @@
     try {
       if (mode === "invite") {
         if (!(await signUp())) return;
-      } else {
-        const saved = await authClient.updateUser({ name: name.trim() });
-        if (saved.error) {
-          error = "名前を保存できませんでした。もう一度お試しください";
-          return;
-        }
-      }
+      } else if (!(await saveName())) return;
       const added = await authClient.passkey.addPasskey({ name: "最初のパスキー" });
       if (added?.error) {
         // 本人がパスキーの画面を閉じたときは、もう一度押してもらう（登録は済んでいる）
@@ -79,6 +79,8 @@
             : "パスキーを作れませんでした。もう一度お試しください";
         return;
       }
+      // 名前をアカウントの API で変えたときは、セッションの Cookie（auth.ts の cookieCache）に古い名前が残るので、DB から読み直す
+      await authClient.getSession({ query: { disableCookieCache: true } }).catch(() => {});
       // サービス（soko など）のログインの途中で来たなら、その続き（認可）へ戻る
       if (returnTo) {
         window.location.href = returnTo;

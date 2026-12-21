@@ -78,31 +78,10 @@ export type LinkInvitedUserCmd = { token: unknown; userId: string };
 // Commands: プロフィール・アイコン画像・アカウント (workflow/profile.ts・avatar.ts・account.ts)
 // ----------------------------------------------------------------------------
 /**
- * ValidateProfileUpdate プロフィールの更新を確かめる
- *
- * プロフィールの更新 (better-auth の update-user) で送られてきた値を確かめる.
- * 名前は前後の空白を除いて返す. 画像はここでは設定できない
- */
-type ValidateProfileUpdate = (
-  cmd: ValidateProfileCmd,
-) => ResultAsync<ValidateProfileEvt, AppError>;
-
-export type ValidateProfileCmd = {
-  name?: unknown;
-  color?: unknown;
-  image?: unknown;
-};
-export type ValidateProfileEvt = {
-  // 送られてこなかった項目は含めない (変更しない)
-  name?: string;
-  // null はイメージカラーを外す
-  color?: string | null;
-};
-
-/**
  * UpdateProfile 名前・イメージカラーを変える
  *
- * アカウントの API (soko の画面から) で使う. 送られてこなかった項目は変えない. color の null はイメージカラーを外す.
+ * プロフィールを変える唯一の入口 (アカウントの API. soko の画面と net の ACCOUNT のポップアップ・/welcome から).
+ * better-auth の update-user は閉じている (auth.ts). 送られてこなかった項目は変えない. color の null はイメージカラーを外す.
  * 入力が正しくなければ ValidationError, ユーザーがいなければ NotFoundError
  */
 type UpdateProfile = (
@@ -119,13 +98,24 @@ export type UpdateProfileEvt = { profile: ProfileDto };
 /**
  * ValidateSignUp 登録を確かめる
  *
- * 登録 (better-auth の sign-up) で送られてきた値を確かめる. メールアドレスは使い捨てのものだけ
+ * 登録 (better-auth の sign-up) で送られてきた値を確かめる. メールアドレスは使い捨てのものだけ.
+ * 名前は前後の空白を除いて返す. 画像はここでは設定できない
  */
 type ValidateSignUp = (
   cmd: ValidateSignUpCmd,
-) => ResultAsync<ValidateProfileEvt, AppError>;
+) => ResultAsync<ValidateSignUpEvt, AppError>;
 
-export type ValidateSignUpCmd = ValidateProfileCmd & { email: unknown };
+export type ValidateSignUpCmd = {
+  email: unknown;
+  name?: unknown;
+  color?: unknown;
+  image?: unknown;
+};
+export type ValidateSignUpEvt = {
+  // 送られてこなかった項目は含めない
+  name?: string;
+  color?: string | null;
+};
 
 /**
  * ChangeAvatar アイコン画像を差し替える
@@ -304,7 +294,6 @@ export interface MemberUsecase {
   linkInvitedUser: LinkInvitedUser;
 
   // Commands: プロフィール・ログイン
-  validateProfileUpdate: ValidateProfileUpdate;
   updateProfile: UpdateProfile;
   validateSignUp: ValidateSignUp;
   changeAvatar: ChangeAvatar;

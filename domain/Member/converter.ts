@@ -4,7 +4,7 @@ import type {
   ConnectedAppDto,
   InviteDto,
   ProfileDto,
-  ValidateProfileEvt,
+  ValidateSignUpEvt,
 } from "./api.ts";
 import { isAvatarPath, isHexColor } from "./rule.ts";
 import type {
@@ -40,7 +40,7 @@ export const convToInviteDto = ({
 /**
  * 確かめたプロフィールの入力を, イベントの形にする. 送られてこなかった項目は含めない
  */
-export const convToProfileEvt = (p: ValidatedProfile): ValidateProfileEvt => ({
+export const convToProfileEvt = (p: ValidatedProfile): ValidateSignUpEvt => ({
   ...(p.name !== undefined && { name: p.name as string }),
   ...(p.color !== undefined && { color: p.color as string | null }),
 });

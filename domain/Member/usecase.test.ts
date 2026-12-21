@@ -20,7 +20,6 @@ describe("newMemberUsecase", () => {
         "claimInvite",
         "linkInvitedUser",
         // Commands: プロフィール・ログイン
-        "validateProfileUpdate",
         "updateProfile",
         "validateSignUp",
         "changeAvatar",
