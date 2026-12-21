@@ -1,0 +1,190 @@
+/* 画面で共通に使う部品（ボタン・入力欄・エラー・カード）。Stage.svelte が読み込むので、どの画面でも使える */
+
+/* 文字は OS の標準のゴシック体にそろえる。指定のない要素がブラウザの既定（明朝体）にならないように */
+body {
+  font-family:
+    system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* ガラスのカード（ログイン前後の画面の 1 枚） */
+.card {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1.75rem 1.5rem;
+  border-radius: 1.5rem;
+  display: grid;
+  gap: 1.1rem;
+  color: #fff;
+}
+
+.card h1 {
+  margin: 0;
+  font:
+    700 1.3rem / 1.35 system-ui,
+    sans-serif;
+}
+
+.card p {
+  margin: 0;
+}
+
+/* 説明の文 */
+.lead {
+  font:
+    400 0.92rem / 1.7 system-ui,
+    sans-serif;
+  opacity: 0.9;
+}
+
+/* 小さい補足 */
+.note {
+  font:
+    400 0.82rem / 1.6 system-ui,
+    sans-serif;
+  opacity: 0.8;
+}
+
+/* ガラスのボタン。押しやすいよう、高さは 44px 取る */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font:
+    600 0.95rem / 1 system-ui,
+    sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 160ms,
+    opacity 160ms;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 画面でいちばん押してほしいボタン（白地） */
+.btn.primary {
+  border-color: transparent;
+  background: #f5f5f7;
+  color: #1d2a2a;
+}
+
+.btn:active:not(:disabled) {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.btn.primary:active:not(:disabled) {
+  background: #dcdfe0;
+}
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.18);
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: #ffffff;
+  }
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.8);
+  outline-offset: 2px;
+}
+
+/* 入力欄（ラベルと組み）。<label class="field"><span>名前</span><input /></label> */
+.field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.field > span,
+.field > label {
+  font:
+    600 0.82rem / 1.2 system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+
+.field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  font:
+    500 1rem / 1.2 system-ui,
+    sans-serif;
+}
+
+.field input::placeholder {
+  color: rgb(255 255 255 / 0.5);
+}
+
+.field input[aria-invalid="true"] {
+  border-color: rgb(255 150 150 / 0.8);
+}
+
+.field input:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.7);
+  outline-offset: 2px;
+}
+
+/* エラー。起こした操作のすぐ下に出す */
+.error {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.8rem;
+  background: rgb(160 20 20 / 0.45);
+  border: 1px solid rgb(255 150 150 / 0.4);
+  color: #fff;
+  font:
+    500 0.85rem / 1.5 system-ui,
+    sans-serif;
+}
+
+/* 「コントラストを上げる」設定のときは、薄い文字を白にする */
+@media (prefers-contrast: more) {
+  .lead,
+  .note,
+  .field > span,
+  .field > label {
+    opacity: 1;
+  }
+
+  .field input::placeholder {
+    color: rgb(255 255 255 / 0.75);
+  }
+}
+
+/* 「コントラストを上げる」設定のときは、枠を白にする */
+@media (prefers-contrast: more) {
+  .btn,
+  .field input {
+    border-color: #fff;
+  }
+}

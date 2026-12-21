@@ -1,0 +1,37 @@
+{
+  "name": "net",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "deploy": "CLOUDFLARE_ACCOUNT_ID=de4fb9e6068c5316ec2332e738698b44 void deploy --platform cloudflare",
+    "fmt": "biome format --write .",
+    "lint": "biome lint --write .",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "check": "biome format . && biome lint . && tsc --noEmit && bun test"
+  },
+  "dependencies": {
+    "@better-auth/oauth-provider": "1.7.31",
+    "@better-auth/passkey": "1.7.31",
+    "@nw-union/nw-utils": "^0.0.11",
+    "better-auth": "1.7.31",
+    "hono": "^4.13.23",
+    "jose": "^6.3.0",
+    "svelte": "^5.59.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/bun": "^1.4.5",
+    "@void/svelte": "1.18.1",
+    "typescript": "^7.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@^8.3.8000",
+    "vite-plus": "^1.7.0",
+    "void": "1.18.1"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@^8.3.8000"
+  }
+}

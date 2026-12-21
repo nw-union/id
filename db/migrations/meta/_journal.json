@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796389431040,
+      "tag": "20261204130351_lyrical_wildside",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797445836087,
+      "tag": "20261216183036_peaceful_franklin_storm",
+      "breakpoints": true
+    }
+  ]
+}

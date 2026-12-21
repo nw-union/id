@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "source": {
+    "workers_dev": true,
+    "preview_urls": false,
+    "routes": []
+  },
+  "resolved": {
+    "workers_dev": true,
+    "preview_urls": false,
+    "routes": [],
+    "account_id": "de4fb9e6068c5316ec2332e738698b44",
+    "name": "net"
+  },
+  "text": "{\n  \"workers_dev\": true,\n  \"preview_urls\": false,\n  \"routes\": [],\n  \"account_id\": \"de4fb9e6068c5316ec2332e738698b44\",\n  \"name\": \"net\"\n}\n"
+}
