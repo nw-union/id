@@ -3,7 +3,6 @@ import { passkey } from "@better-auth/passkey";
 import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import { defineAuth } from "void/auth";
-import { env } from "void/env";
 import { FRESH_AGE_SECONDS } from "./domain/Member/workflow/account.ts";
 import { DEFAULT_INVITE_LIMIT } from "./domain/Member/workflow/invite.ts";
 import { container } from "./server/container.ts";
@@ -15,11 +14,10 @@ import {
   DCR_SCOPES,
   FIRST_PARTY_SCOPES,
   MCP_SCOPES,
-  mcpResource,
-  normalizeOrigin,
   OAUTH_SCOPES,
   OFFLINE_ACCESS,
   oauthIssuer,
+  SOKO_MCP_RESOURCE,
 } from "./server/oauth/scope.ts";
 import { onUserDeleted } from "./server/process/policy.ts";
 
@@ -41,17 +39,6 @@ import { onUserDeleted } from "./server/process/policy.ts";
 const inviteToken = (ctx: { body?: unknown } | null | undefined): unknown =>
   (ctx?.body as { invite?: unknown } | undefined)?.invite;
 
-/**
- * 環境変数を読む. Void の CLI（void db generate など）から auth.ts が読まれるときは環境変数を使えず例外になるので, undefined にする
- */
-const readEnv = (read: () => string | undefined): string | undefined => {
-  try {
-    return read();
-  } catch {
-    return undefined;
-  }
-};
-
 export default defineAuth(({ defaults }) => {
   // OAuth の発行者。Void の baseURL はリクエストの origin なので、ホストごとに別になる
   // （Void の CLI から読まれるときなど、文字列でなければ localhost とみなす）
@@ -60,11 +47,6 @@ export default defineAuth(({ defaults }) => {
       ? defaults.baseURL
       : "http://localhost:5173",
   ).origin;
-  // soko（自社のサービス）の origin。MCP のリソース（トークンの aud）と、ログインの戻り先の許可に使う
-  // （Void の CLI から読まれるときは環境変数を読めないので、未設定とみなす）
-  const sokoOrigin = normalizeOrigin(readEnv(() => env.SOKO_ORIGIN));
-  const firstPartyOrigins = sokoOrigin ? [sokoOrigin] : [];
-  const mcp = sokoOrigin ? mcpResource(sokoOrigin) : null;
 
   // ID トークン・userinfo に入れる、net 独自のクレーム（profile スコープのとき）。
   // 自社のサービスは、表示（名前・色・アイコン）とホームの New の判定（登録日）に使う
@@ -290,19 +272,15 @@ export default defineAuth(({ defaults }) => {
             name: "net Account API",
             allowedScopes: [...FIRST_PARTY_SCOPES],
           },
-          ...(mcp
-            ? [
-                {
-                  identifier: mcp,
-                  name: "Soko MCP",
-                  allowedScopes: [...MCP_SCOPES, OFFLINE_ACCESS],
-                },
-              ]
-            : []),
+          {
+            identifier: SOKO_MCP_RESOURCE,
+            name: "Soko MCP",
+            allowedScopes: [...MCP_SCOPES, OFFLINE_ACCESS],
+          },
         ],
         resourceSeedMode: "overwrite",
-        clientRegistrationDefaultResources: mcp ? [mcp] : [],
-        clientRegistrationAllowedResources: mcp ? [mcp] : [],
+        clientRegistrationDefaultResources: [SOKO_MCP_RESOURCE],
+        clientRegistrationAllowedResources: [SOKO_MCP_RESOURCE],
         // 外部のアプリ（MCP のクライアント）は自分で登録する（DCR）。登録できるスコープは MCP のものだけ（OIDC のログインには使わせない）。
         // 自社のサービス（soko など）は、scripts/register-client.mjs で DB に登録する
         allowDynamicClientRegistration: true,
@@ -312,9 +290,17 @@ export default defineAuth(({ defaults }) => {
         clientRegistrationRequirePKCE: true,
         // application_type を送らないネイティブのクライアント（ループバックのコールバック）も登録できるように
         clientRegistrationDefaultApplicationType: "infer",
-        // 登録どおりで、さらに自社のサービス・使うクライアントのホストかループバックへだけ返す（server/oauth/redirect.ts）
-        validateRedirectUri: (uri, _registered, defaultResult) =>
-          defaultResult && isAllowedRedirectUri(uri, firstPartyOrigins),
+        // 登録どおりで、さらに自社のサービス・使うクライアントのホストかループバックへだけ返す（server/oauth/redirect.ts）。
+        // 自社のサービスの origin は DB（scripts/register-client.mjs で登録したクライアントの戻り先）から読む。
+        // 読めなければ例外にする（better-auth は、例外なら戻り先を拒否する）
+        validateRedirectUri: async (uri, _registered, defaultResult) => {
+          if (!defaultResult) return false;
+          if (isAllowedRedirectUri(uri)) return true;
+          const { origins } = await valueOrThrowAPIError(
+            container().memberUsecase.listFirstPartyOrigins(),
+          );
+          return isAllowedRedirectUri(uri, origins);
+        },
         // アクセストークン 1 時間、リフレッシュトークン 30 日（使うたびに作り直す）
         accessTokenExpiresIn: 60 * 60,
         refreshTokenExpiresIn: 30 * 24 * 60 * 60,

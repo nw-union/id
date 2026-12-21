@@ -6,7 +6,7 @@
 //
 // --days    トークンの有効日数（既定 7）。0 なら無期限
 // --remote  デプロイ済みの本番 DB に登録する（省略するとローカル DB）
-// --origin  招待リンクの net の URL（既定: ローカルなら http://localhost:5173、--remote なら https://net.nw-union.workers.dev）
+// --origin  招待リンクの net の URL（既定: ローカルなら http://localhost:5173、--remote なら https://id.nw-union.net）
 //
 // 発行した招待リンクは、この画面に 1 回だけ表示される。DB にはハッシュしか残らないので、後からは確認できない。
 // 一覧: bunx void db execute "SELECT id, inviter_user_id, expires_at, used_at FROM invites ORDER BY id DESC"
@@ -35,7 +35,7 @@ const days = Number(option("days") ?? 7);
 const remote = flag("remote");
 const origin =
 	option("origin") ??
-	(remote ? "https://net.nw-union.workers.dev" : "http://localhost:5173");
+	(remote ? "https://id.nw-union.net" : "http://localhost:5173");
 
 if (!Number.isInteger(days) || days < 0 || days > 365)
 	fail("--days は 0〜365 の整数で指定してください");

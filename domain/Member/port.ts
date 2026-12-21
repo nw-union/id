@@ -4,6 +4,7 @@ import type { UserId } from "../shared/vo.ts";
 import type {
   AvatarFile,
   ConnectedApp,
+  FirstPartyService,
   ImageFile,
   InviteUsage,
   IssuedInvite,
@@ -126,4 +127,7 @@ export interface ConnectionRepositoryPort {
   deleteFirstPartyGrantsOfSession(
     session: SessionId,
   ): ResultAsync<void, AppError>;
+
+  // 自社のサービス (同意画面を出さない, 止めていないクライアント) の一覧 (名前の順)
+  listFirstPartyServices(): ResultAsync<FirstPartyService[], AppError>;
 }

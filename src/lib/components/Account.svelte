@@ -4,7 +4,16 @@ import { useShared } from "@void/svelte";
 // トップ（pages/index.svelte）の ACCOUNT のポップアップの中身。プロフィール（名前・アイコン・イメージカラー）の変更、
 // 招待リンクの発行、パスキーの追加・削除、退会を置く。接続中のアプリは soko の画面から net のアカウントの API（/api/account/*）で扱う
 
-let { sokoUrl }: { sokoUrl: string | null } = $props();
+// net でログインするサービス（DB に登録した自社のサービス。domain/Member/api.ts の ServiceDto）
+type Service = {
+	clientId: string;
+	name: string;
+	description: string | null;
+	url: string | null;
+};
+let { services }: { services: Service[] } = $props();
+// リンクにできる（URL のある）ものだけを出す
+const linkedServices = $derived(services.filter((s) => s.url !== null));
 
 import { onMount } from "svelte";
 import { AVATAR_SIZE, isHexColor, NAME_MAX } from "../../../domain/Member/rule.ts";
@@ -479,14 +488,18 @@ onMount(() => {
 {/if}
 
 <!-- net でログインするサービス -->
-{#if sokoUrl}
+{#if linkedServices.length > 0}
   <section aria-labelledby="services-title">
     <h3 id="services-title">SERVICES</h3>
-    <a class="service" href={sokoUrl}>
-      <span class="service-name">soko</span>
-      <span class="service-desc">NWU の動画を見る</span>
-      <span aria-hidden="true">&gt;</span>
-    </a>
+    {#each linkedServices as service (service.clientId)}
+      <a class="service" href={service.url}>
+        <span class="service-name">{service.name}</span>
+        {#if service.description}
+          <span class="service-desc">{service.description}</span>
+        {/if}
+        <span class="service-arrow" aria-hidden="true">&gt;</span>
+      </a>
+    {/each}
   </section>
 {/if}
 
@@ -724,6 +737,10 @@ onMount(() => {
     border: 2px solid var(--ink);
     color: var(--ink);
     text-decoration: none;
+  }
+
+  .service-arrow {
+    grid-column: 3;
   }
 
   .service:hover {

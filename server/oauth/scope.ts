@@ -60,23 +60,13 @@ export const AUTH_PATH = "/api/auth";
 
 /** soko の origin から、MCP のリソース（トークンの aud）の URL を作る */
 export const mcpResource = (sokoOrigin: string) => `${sokoOrigin}${MCP_PATH}`;
+/**
+ * soko の MCP のリソース（外部のアプリのトークンの aud）。MCP のスコープ（MCP_SCOPES）と同じく、soko の API の決まりとしてコードに書く。
+ * ログインの戻り先など、自社のサービスとしての soko は DB（oauthClient。scripts/register-client.mjs）にある
+ */
+export const SOKO_MCP_RESOURCE = mcpResource("https://soko.nw-union.net");
 /** net の origin から、アカウントの API のリソース（トークンの aud）の URL を作る */
 export const accountResource = (enOrigin: string) =>
   `${enOrigin}${ACCOUNT_PATH}`;
 /** origin から、OAuth の発行者（iss）を作る */
 export const oauthIssuer = (origin: string) => `${origin}${AUTH_PATH}`;
-
-/**
- * 環境変数の origin（例: https://soko.nw-union.net）を正規化する. URL でなければ null
- */
-export const normalizeOrigin = (raw: string | undefined): string | null => {
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" || url.protocol === "http:"
-      ? url.origin
-      : null;
-  } catch {
-    return null;
-  }
-};

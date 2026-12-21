@@ -3,10 +3,11 @@ import { mustVo } from "../shared/vo.ts";
 import {
   convToConnectedAppDto,
   convToInviteDto,
+  convToServiceDto,
   resolveColor,
   resolveImage,
 } from "./converter.ts";
-import type { ConnectedApp } from "./type.ts";
+import type { ConnectedApp, FirstPartyService } from "./type.ts";
 import { newOAuthClientId } from "./vo.ts";
 
 const KEY = `${"ab".repeat(16)}.png`;
@@ -100,6 +101,32 @@ describe("convToConnectedAppDto", () => {
     "http(s) でない URL は落とす (%p)",
     (uri) => {
       expect(convToConnectedAppDto(app(uri)).uri).toBeNull();
+    },
+  );
+});
+
+describe("convToServiceDto", () => {
+  const service = (
+    over: Partial<FirstPartyService> = {},
+  ): FirstPartyService => ({
+    type: "FirstPartyService",
+    clientId: mustVo(newOAuthClientId("soko")),
+    name: "soko",
+    description: null,
+    uri: "https://soko.nw-union.net/",
+    redirectUris: [],
+    postLogoutRedirectUris: [],
+    ...over,
+  });
+
+  it("名前がなければクライアント ID を名前にする", () => {
+    expect(convToServiceDto(service({ name: null })).name).toBe("soko");
+  });
+
+  it.each(["javascript:alert(1)", "not a url"])(
+    "http(s) でない URL (%p) はリンクにしない",
+    (uri) => {
+      expect(convToServiceDto(service({ uri })).url).toBeNull();
     },
   );
 });

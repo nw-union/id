@@ -8,11 +8,9 @@ export default defineEnv({
   LOG_LEVEL: oneOf(["debug", "info", "warn", "error"]).optional(),
   // better-auth の署名の鍵。Void がデプロイ時に作る。ローカルの開発サーバーでは未設定でよい
   BETTER_AUTH_SECRET: string().optional(),
-  // net の origin（例: https://net.nw-union.net）。イベント（SET）の発行者（iss）に使う。cron にはリクエストがなく origin が分からないため。
+  // net の origin（本番: https://id.nw-union.net）。イベント（SET）の発行者（iss）に使う。cron にはリクエストがなく origin が分からないため。
   // 未設定ならイベントを送れない（outbox に溜まり、設定してから送り直される）
   NET_ORIGIN: string().optional(),
   // イベント（SET）の署名の鍵（ES256 の秘密鍵の JWK。scripts/generate-event-key.mjs で作る）。未設定ならイベントを送れない
   EVENT_SIGNING_KEY: string().optional(),
-  // soko の origin（例: https://soko.nw-union.net）。MCP のリソース（<origin>/api/mcp）として登録する。未設定なら登録しない
-  SOKO_ORIGIN: string().optional(),
 });

@@ -37,6 +37,8 @@ describe("newMemberUsecase", () => {
         "hasPasskey",
         "getAvatarFile",
         "listConnectedApps",
+        "listServices",
+        "listFirstPartyOrigins",
       ].sort(),
     );
   });

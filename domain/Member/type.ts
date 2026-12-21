@@ -120,3 +120,21 @@ export interface ConnectedApp {
   // 最後にトークンを発行・更新した日時. なければ null
   readonly lastUsedAt: Date | null;
 }
+
+/**
+ * 自社のサービス (soko など. net でログインするサービス)
+ *
+ * 同意画面を出さない OAuth のクライアント (oauthClient.skipConsent). エンジニアが scripts/register-client.mjs で登録する
+ */
+export interface FirstPartyService {
+  readonly type: "FirstPartyService";
+  readonly clientId: OAuthClientId;
+  readonly name: string | null;
+  // 一言の説明 (登録のときの metadata.description). なければ null
+  readonly description: string | null;
+  // サービスのトップの URL. なければ null
+  readonly uri: string | null;
+  // ログインの戻り先・ログアウト後の戻り先
+  readonly redirectUris: string[];
+  readonly postLogoutRedirectUris: string[];
+}
