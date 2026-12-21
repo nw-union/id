@@ -7,7 +7,7 @@
       "dependencies": {
         "@better-auth/oauth-provider": "1.7.31",
         "@better-auth/passkey": "1.7.31",
-        "@nw-union/nw-utils": "^0.0.11",
+        "@nw-union/nw-utils": "^0.1.0",
         "better-auth": "1.7.31",
         "hono": "^4.13.23",
         "jose": "^6.3.0",
@@ -272,7 +272,7 @@
 
     "@noble/hashes": ["@noble/hashes@2.5.1", "", {}, "sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g=="],
 
-    "@nw-union/nw-utils": ["@nw-union/nw-utils@0.0.11", "", { "dependencies": { "valibot": "^1.5.0", "zod": "^4.6.7" } }, "sha512-Uk5LaILqFamc4+c77DDKgIoJo1Lrz1/SBIPBjew+D6LQVAXWcGcxBiIzLU5t2gi1Sqc22r/MfpQhogG6bl0rhA=="],
+    "@nw-union/nw-utils": ["@nw-union/nw-utils@0.1.0", "", {}, "sha512-DZAq/ReLViLqTEcqwK3hHdfdcREBOY1hUM74I8SCzlP3DEIJfzQ/hHd6iP7HKhzVPyCQavkfU2egTeOCF39d3w=="],
 
     "@oxc-project/runtime": ["@oxc-project/runtime@0.163.0", "", {}, "sha512-g96nmZOYk0xnAgk7qApw880sAFKUqWn5ImOK7yBg/26LLBse9Eh1n3O9c/QZMzcRHCYJsyTDYrouFyejzBnmmA=="],
 
