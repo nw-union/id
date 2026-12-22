@@ -26,6 +26,7 @@
     "adapter",
     "server",
     "lib",
+    "e2e",
     "auth.ts"
   ]
 }

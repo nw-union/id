@@ -109,6 +109,17 @@ export const newConnectionRepository = (
       () => undefined,
     ),
 
+  // 1 文ずつ付け替える（drizzle の batch は db.run(sql) を受け付けない）。途中で失敗しても、もう一度呼べば続きから付け替わる
+  moveGrantsOfSession: (from, to) =>
+    query("moveGrantsOfSession", async () => {
+      await db.run(
+        sql`UPDATE oauthRefreshToken SET sessionId = ${to} WHERE sessionId = ${from}`,
+      );
+      await db.run(
+        sql`UPDATE oauthAccessToken SET sessionId = ${to} WHERE sessionId = ${from}`,
+      );
+    }),
+
   // 登録を消すと許可とトークンも連動して消える（ON DELETE CASCADE）。確認した後に許可されたものを消さないよう、1 文で行う
   deleteUnusedApps: (before) =>
     stepAsync(

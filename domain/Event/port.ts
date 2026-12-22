@@ -9,10 +9,12 @@ export interface OutboxRepositoryPort {
   // イベントを受ける自社のサービスの一覧 (oauthClient のうち, skipConsent で metadata に events_uri があるもの)
   listSubscribers(): ResultAsync<Subscriber[], AppError>;
 
-  // イベントを積む. 最初に送る日時は occurredAt
+  // イベントを積む. 最初に送る日時は occurredAt.
+  // 同じ種類・対象・送り先で, まだ諦めていないものがあれば置き換える (退会に失敗してやり直したときに, 二重に送らないように)
   enqueue(events: NewOutboxEvent[]): ResultAsync<void, AppError>;
 
-  // 送る日時が now 以前で, 諦めていないイベント (古い順に limit 件まで)
+  // 送る日時が now 以前で, 諦めていないイベント (古い順に limit 件まで).
+  // user.deleted は, 対象のユーザーがまだいる間 (退会が終わっていないか, 失敗した) は返さない
   listDue(now: Date, limit: number): ResultAsync<PendingEvent[], AppError>;
 
   // 送れたイベントを消す

@@ -10,6 +10,7 @@ import { newDatabaseError, newStorageError } from "../../shared/error.ts";
 import type { ClockPort } from "../../shared/port.ts";
 import type { AvatarStoragePort, ProfileRepositoryPort } from "../port.ts";
 import {
+  decidePasskeySetup,
   ensureFreshSession,
   ensurePasskeyDeletable,
   FRESH_AGE_SECONDS,
@@ -286,5 +287,33 @@ describe("ensurePasskeyDeletable", () => {
         "passkey: 最後のパスキーは削除できません（ログインできなくなります）",
       ],
     });
+  });
+});
+
+// ----------------------------------------------------------------------------
+// decidePasskeySetup・getPasskeySetup
+// ----------------------------------------------------------------------------
+describe("decidePasskeySetup", () => {
+  const ago = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);
+
+  it.each([
+    [1, FRESH_AGE_SECONDS * 2, "done"],
+    [0, FRESH_AGE_SECONDS - 1, "ready"],
+    [0, FRESH_AGE_SECONDS, "expired"],
+  ] as const)(
+    "パスキー %p 個・ログインから %p 秒なら %p",
+    (count, seconds, expected) => {
+      expect(decidePasskeySetup(count, ago(seconds), NOW).status).toBe(
+        expected,
+      );
+    },
+  );
+
+  it("getPasskeySetup は, パスキーを数えて状態を返す", async () => {
+    const actual = await newFakes().wf.getPasskeySetup({
+      userId: "user1",
+      sessionCreatedAt: NOW,
+    });
+    expect(unwrap(actual)).toEqual({ status: "ready" });
   });
 });

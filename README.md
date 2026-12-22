@@ -167,10 +167,11 @@ sequenceDiagram
 
 - **招待リンク**: `/welcome?invite=<トークン>`（`domain/Member/rule.ts` の `inviteUrl`）。トークンは 31 文字（紛らわしい文字を除いた英大文字と数字）から 16 文字（約 80 ビット）。リンクは発行した直後に 1 回だけ見せ、DB にはハッシュだけを置く。有効期限は 7 日。1 人が発行できるのは 3 回（`user.inviteLimit`。増やすときは DB を直接変える）。未使用なら取り消せて、枠が戻る
 - **招待のトークン**は sign-up の要求の本体（`invite`）で送る。better-auth は知らない項目を保存せずに無視し、`auth.ts` の hook が本体から読んで使用済みにする
-- **パスキーの作成をやめた人**（登録は済んだがパスキーが無い）は、トップ（`pages/index.server.ts`）とサービスへのログイン（`auth.ts` の `hooks.before`）で `/welcome` に戻し、パスキーを作ってもらう
+- **パスキーの作成をやめた人**（登録は済んだがパスキーが無い）は、トップ（`pages/index.server.ts`）とサービスへのログイン（`auth.ts` の `hooks.before`）で `/welcome` に戻し、パスキーを作ってもらう。ログインから 10 分を過ぎると作れなくなるので、新しい招待リンク（引き継ぎの人は引き継ぎリンク）で入り直すよう案内する
 - **メール＋パスワード**はユーザーを作るためだけに使う。パスワードはブラウザが捨てるランダムな値で、誰も知らない。`/sign-in/email`・パスワードの変更とリセット・メールの確認などのエンドポイントは閉じている（`disabledPaths`）
 - **パスキー**は、端末の本人確認（生体認証・PIN。`userVerification: required`）と、発見可能なクレデンシャル（`residentKey: required`）を必須にする。ユーザー名を入れずにログインでき、端末を持っているだけでは通らない。rpID は id のホスト名
 - **ログインし直したばかりのセッション**（10 分以内。`FRESH_AGE_SECONDS`）でだけ、パスキーの追加・削除、退会、外部のアプリへの許可ができる。セッションが盗まれても、パスキーを差し替えて乗っ取られないように。許可済みの外部のアプリがつなぎ直すとき（authorize）も、セッションが古ければログインし直してもらう
+- **ログインし直したとき**は、そのブラウザの古いセッションを終わらせ、サービスに出したトークンを新しいセッションに付け替える（`server/http/session-handover.ts`）。古いセッションが残って、ログアウトの後も使えることがないように
 - **最後のパスキー**は、画面だけでなくサーバー側でも削除させない（ログインの手段がなくなるため）
 - **プロフィール**: 変えるのはアカウントの API（`PATCH /api/account/profile`・`/api/account/avatar`）だけ。better-auth の `/update-user` は閉じ、`color` は登録でも設定させない（`input: false`）。名前は前後の空白を除いて 1〜30 文字。イメージカラーは `#rrggbb` だけ（style に埋め込むので、検証を通った値だけを保存する）。アイコンは JPEG・PNG・WebP の 2 MB まで（中身のバイト列で形式を確かめる）。R2 にランダムなキー（`<32 桁の 16 進>.jpg|png|webp`）で置き、キーを知らない人は辿り着けない
 
@@ -243,7 +244,7 @@ sequenceDiagram
 | :-- | :-- | :-- |
 | id でログアウト | そのセッションで自社のサービスに出したリフレッシュトークンを消す（`session.delete.before` → `revokeSessionGrants`）。外部のアプリへの許可は残す | サービスの次のリフレッシュが断られ、ログアウトになる |
 | プロフィールの変更 | ユーザーを更新する | サービスの画面で変えたときは、アカウントの API の応答ですぐに反映できる。id の画面で変えたときは、本人が次にサービスのページを開いたときのリフレッシュ（新しい ID トークン）で伝わる（soko なら、セッションの Cookie を id に聞かずに使う 5 分が過ぎてから）。本人がサービスを開かなければ、ほかのメンバーから見える名前も古いまま |
-| 退会 | パスキー・セッション・OAuth のトークンはユーザーと一緒に消える。outbox に `user.deleted` を積んでから、アイコン画像と未使用の招待を消し、イベントを送る（`server/process/policy.ts`） | `user.deleted` のイベント。サービスはその人のデータとセッションを消す |
+| 退会 | パスキー・セッション・OAuth のトークンはユーザーと一緒に消える。ユーザーを消す前に outbox に `user.deleted` を積み（積めなければ退会を止める）、消した後にアイコン画像と未使用の招待を消して、イベントを送る（`server/process/policy.ts`） | `user.deleted` のイベント。サービスはその人のデータとセッションを消す |
 
 イベントは**退会（`user.deleted`）の 1 種類だけ**。ほかの変化はリフレッシュで伝わるので、イベントにしない（プロフィールの変更が、本人がサービスを開くまで伝わらないことは許している）。
 
@@ -255,7 +256,8 @@ sequenceDiagram
     participant S as soko
 
     B->>N: 退会（ログインし直したばかりのセッションで）
-    Note over N: afterDelete → onUserDeleted<br/>先に outbox に積み、アイコン・未使用の招待を消す
+    Note over N: beforeDelete → onUserDeleting<br/>outbox に積む（積めなければ退会を止める）
+    Note over N: afterDelete → onUserDeleted<br/>アイコン・未使用の招待を消す
     N->>S: POST <events_uri>（application/secevent+jwt）
     Note over S: typ・iss・aud・署名を /api/events/jwks で確かめ、jti で重複を捨てる<br/>その人のデータとセッションを消す
     opt 2xx 以外・届かない
@@ -265,7 +267,7 @@ sequenceDiagram
 
 - 形式は Security Event Token（RFC 8417）の Push（RFC 8935）。ヘッダーは `typ: secevent+jwt`・`alg: ES256`・`kid`。クレームは `iss`（`ID_ORIGIN`）・`aud`（client_id）・`sub`・`jti`・`iat` と、`events: {"<id>/events/user.deleted": {"subject": {"format": "opaque", "id": "<ユーザー ID>"}}}`
 - 送り先は、登録したクライアントの `metadata.events_uri`（soko なら `/api/id/events`）。受け取るのは `skip_consent` の自社のクライアントだけ
-- outbox に積んでから送るので、送るときに失敗しても消えない。受け取る側は、何度届いても同じ結果になる（冪等な）ように作る
+- ユーザーを消す前に outbox に積むので、積むとき・送るときに失敗してもイベントは失われない。ユーザーがいる間は送らないので、退会に失敗しても届かない。受け取る側は、何度届いても同じ結果になる（冪等な）ように作る
 
 ### 守り
 
@@ -305,6 +307,7 @@ bun install
 bun run dev        # http://localhost:5173
 bun run check      # フォーマット・lint・型チェック・テスト
 bun run build
+bun run test:e2e   # ビルドしたアプリの結合テスト（build の後に。e2e/）
 bun run deploy     # Cloudflare Workers（nw-union のアカウント）に出す
 ```
 
@@ -402,6 +405,7 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | Qry | `getProfile` | 本人のプロフィール（アカウントの API） |
 | Qry | `getDisplayUser` | 画面に出すユーザー |
 | Qry | `hasPasskey` | パスキーを作ったか。未作成ならトップとサービスへのログイン（authorize）から `/welcome` へ戻す |
+| Qry | `getPasskeySetup` | 今のセッションでパスキーを作れるか（作った・作れる・時間が経って作れない）。`/welcome` と `/claim` の出し分けに使う |
 | Qry | `getAvatarFile` | アイコン画像のファイル（配信用） |
 
 ### Member / Connection（外部のアプリ・自社のサービス）
@@ -410,6 +414,7 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | :-- | :-- | :-- |
 | WF | `revokeConnectedApp` | 外部のアプリ（MCP のクライアント）への許可を取り消す |
 | WF | `revokeSessionGrants` | id からログアウトしたとき、そのセッションで自社のサービスに出したリフレッシュトークンを消す |
+| WF | `moveSessionGrants` | 同じ人がログインし直したとき、古いセッションで出したトークンを新しいセッションに付け替える |
 | WF | `cleanupUnusedApps` | 誰の許可もトークンも残っていない外部のアプリの登録を、登録から 24 時間たっていれば消す。`crons/cleanup-unused-apps.ts` が 1 日 1 回呼ぶ |
 | Qry | `listConnectedApps` | 許可している外部のアプリの一覧 |
 | Qry | `listFirstPartyOrigins` | 自社のサービスの戻り先の origin。ログインの戻り先の許可リストに入れる |
@@ -418,7 +423,7 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 
 | 種類 | 名前 | 内容 |
 | :-- | :-- | :-- |
-| WF | `publishUserDeleted` | 退会を、イベントを受け取るサービスごとに outbox へ積む |
+| WF | `publishUserDeleted` | 退会を、イベントを受け取るサービスごとに outbox へ積む。ユーザーを消す前に呼ぶ |
 | WF | `deliverEvents` | outbox のイベントを Security Event Token（RFC 8417）にして送る（RFC 8935）。失敗したら 1 分から倍々（最大 6 時間）で再送し、14 回で諦める。`crons/deliver-events.ts` が 5 分ごとに呼ぶ |
 
 <br/>
