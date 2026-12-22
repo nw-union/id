@@ -1,5 +1,5 @@
 // ワークフロー: 引き継ぎ (RedeemAccountClaim 引き継ぎリンクを使う)
-// soko から写したメンバー (scripts/import-from-soko.mjs) が, 元のアカウントに入ってパスキーを作り直すためのリンク.
+// soko から写したメンバーが, 元のアカウントに入ってパスキーを作り直すためのリンク.
 // リンクはエンジニアが scripts/create-claim.mjs で作る. トークンの形とハッシュは招待と同じ
 import {
   err,
