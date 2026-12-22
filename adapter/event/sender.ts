@@ -69,7 +69,7 @@ export const buildSetPayload = (
 });
 
 /**
- * 送信の adapter を作る. 鍵か発行者（net の origin）がなければ, 送るたびに ExternalError（後で送り直す）
+ * 送信の adapter を作る. 鍵か発行者（id の origin）がなければ, 送るたびに ExternalError（後で送り直す）
  */
 export const newEventSender = (
   issuer: string | undefined,
@@ -82,7 +82,7 @@ export const newEventSender = (
         const key = await getKey();
         if (!issuer || !key)
           throw new Error(
-            "イベントの署名の鍵（EVENT_SIGNING_KEY）か発行者（NET_ORIGIN）が未設定です",
+            "イベントの署名の鍵（EVENT_SIGNING_KEY）か発行者（ID_ORIGIN）が未設定です",
           );
         const token = await new SignJWT(buildSetPayload(issuer, event))
           .setProtectedHeader({

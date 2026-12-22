@@ -1,7 +1,7 @@
 // OAuth / OIDC のスコープと、リソース（RFC 8707）の URL。
-// net は 2 種類のクライアントにトークンを出す:
+// id は 2 種類のクライアントにトークンを出す:
 //   - 自社のサービス（soko など）: OIDC でログインする（openid profile offline_access）。同意画面は出さない（skip_consent）。
-//     あわせて net のアカウントの API（/api/account。scope account）を呼ぶトークンも受け取る
+//     あわせて id のアカウントの API（/api/account。scope account）を呼ぶトークンも受け取る
 //   - 外部のアプリ（MCP のクライアント）: soko の /api/mcp を使う（MCP のスコープ）。自分でクライアントを登録する（DCR）
 // auth.ts（Void の CLI から Node で読まれる）からも使うので、Vite や Void のものを import しない
 
@@ -26,7 +26,7 @@ export const OFFLINE_ACCESS = "offline_access";
 /** 自社のサービスがログインに使うスコープ（OIDC） */
 export const OIDC_SCOPES = ["openid", "profile"] as const;
 
-/** net のアカウントの API（/api/account）を呼ぶスコープ。自社のサービスだけが使える（docs/design/split-from-soko.md の 4.6） */
+/** id のアカウントの API（/api/account）を呼ぶスコープ。自社のサービスだけが使える（docs/design/split-from-soko.md の 4.6） */
 export const ACCOUNT_SCOPE = "account";
 
 /** 認可サーバーが扱うスコープのすべて */
@@ -53,7 +53,7 @@ export const DCR_SCOPES = [...MCP_SCOPES, OFFLINE_ACCESS];
 
 /** soko の MCP のエンドポイントのパス */
 export const MCP_PATH = "/api/mcp";
-/** net のアカウントの API のパス */
+/** id のアカウントの API のパス */
 export const ACCOUNT_PATH = "/api/account";
 /** better-auth のパス（Void の既定）。OAuth の発行者（iss）は origin + これ */
 export const AUTH_PATH = "/api/auth";
@@ -65,7 +65,7 @@ export const mcpResource = (sokoOrigin: string) => `${sokoOrigin}${MCP_PATH}`;
  * ログインの戻り先など、自社のサービスとしての soko は DB（oauthClient。scripts/register-client.mjs）にある
  */
 export const SOKO_MCP_RESOURCE = mcpResource("https://soko.nw-union.net");
-/** net の origin から、アカウントの API のリソース（トークンの aud）の URL を作る */
+/** id の origin から、アカウントの API のリソース（トークンの aud）の URL を作る */
 export const accountResource = (enOrigin: string) =>
   `${enOrigin}${ACCOUNT_PATH}`;
 /** origin から、OAuth の発行者（iss）を作る */

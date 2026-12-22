@@ -65,7 +65,9 @@
       if (mode === "invite") {
         if (!(await signUp())) return;
       } else if (!(await saveName())) return;
-      const added = await authClient.passkey.addPasskey({ name: "最初のパスキー" });
+      // 名前は、端末やパスワードマネージャーに出るアカウント名（WebAuthn の user.name）にもなる。
+      // 渡さないと better-auth は登録用の使い捨てのメールアドレスを使うので、表示名を渡す
+      const added = await authClient.passkey.addPasskey({ name: name.trim() });
       if (added?.error) {
         // 本人がパスキーの画面を閉じたときは、もう一度押してもらう（登録は済んでいる）
         if (isPasskeyCancelled(added.error)) {

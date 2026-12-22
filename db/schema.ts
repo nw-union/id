@@ -1,7 +1,7 @@
 import { sql } from "void/db";
 import { index, integer, sqliteTable, text } from "void/schema-d1";
 
-// user・passkey・session・account・verification・jwks・oauth* は better-auth（auth.ts）が作る。ここには net 自身のテーブルだけを置く
+// user・passkey・session・account・verification・jwks・oauth* は better-auth（auth.ts）が作る。ここには id 自身のテーブルだけを置く
 
 // 招待。メンバーが発行し（1 人 3 回まで）、新規の人は「トークン」を入力して名前とパスキーを設定し、登録する。
 // 名前は招待された人が登録時に決める。トークンそのものは保存せず、SHA-256 のハッシュだけを持つ
@@ -35,7 +35,7 @@ export const accountClaims = sqliteTable("account_claims", {
   createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
 });
 
-// net から各サービス（soko など、net でログインする自社のサービス）に送るイベントの送信待ち（outbox）。
+// id から各サービス（soko など、id でログインする自社のサービス）に送るイベントの送信待ち（outbox）。
 // 退会などのときに、送り先ごとに 1 行積み、送れたら消す。送れなければ next_attempt_at を延ばして、cron（crons/deliver-events.ts）が送り直す。
 // 何度か送っても届かないものは dead_at を入れて残す（手で調べて送り直す）。設計は docs/design/split-from-soko.md の 5 章
 export const eventOutbox = sqliteTable(

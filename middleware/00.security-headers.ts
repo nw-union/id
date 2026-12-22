@@ -31,5 +31,7 @@ export default defineMiddleware(
     // 独自ドメインの他のサブドメインには影響させない
     strictTransportSecurity: "max-age=15552000",
     permissionsPolicy: { camera: [], microphone: [], geolocation: [] },
+    // ルートが自分で付けたもの（アイコン画像の Cross-Origin-Resource-Policy など）は、そのまま使う
+    overwrite: false,
   }),
 );

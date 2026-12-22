@@ -164,7 +164,7 @@ export const newOAuthClientId = newVo(
 export type OAuthClientId = InferVo<typeof newOAuthClientId>;
 
 /**
- * SessionId net のセッションの ID (better-auth の session.id)
+ * SessionId id のセッションの ID (better-auth の session.id)
  */
 export const newSessionId = newVo(
   "SessionId",

@@ -6,7 +6,7 @@
 //
 // --days    トークンの有効日数（既定 7）。0 なら無期限
 // --remote  デプロイ済みの本番 DB に登録する（省略するとローカル DB）
-// --origin  招待リンクの net の URL（既定: ローカルなら http://localhost:5173、--remote なら https://id.nw-union.net）
+// --origin  招待リンクの id の URL（既定: ローカルなら http://localhost:5173、--remote なら https://id.nw-union.net）
 //
 // 発行した招待リンクは、この画面に 1 回だけ表示される。DB にはハッシュしか残らないので、後からは確認できない。
 // 一覧: bunx void db execute "SELECT id, inviter_user_id, expires_at, used_at FROM invites ORDER BY id DESC"

@@ -19,7 +19,7 @@ const EVENT = {
   eventType: "user.deleted",
   subject: "user1",
   audience: "soko",
-  endpoint: "https://soko.example/api/net/events",
+  endpoint: "https://soko.example/api/id/events",
   attempts: 0,
   occurredAt: new Date("2026-12-01T00:00:00Z"),
 } as unknown as PendingEvent;
@@ -49,7 +49,7 @@ describe("newEventSender", () => {
       return new Response(null, { status: 202 });
     }) as unknown as typeof fetch;
     const sender = newEventSender(
-      "https://net.example",
+      "https://id.example",
       () => parseEventSigningKey(KEY),
       fetcher,
     );
@@ -58,15 +58,15 @@ describe("newEventSender", () => {
     unwrap(await sender.send(EVENT));
 
     // Assert:
-    expect(calls[0]?.url).toBe("https://soko.example/api/net/events");
+    expect(calls[0]?.url).toBe("https://soko.example/api/id/events");
     const token = String(calls[0]?.init.body);
     expect(decodeProtectedHeader(token).typ).toBe("secevent+jwt");
     expect(decodeJwt(token)).toMatchObject({
-      iss: "https://net.example",
+      iss: "https://id.example",
       aud: "soko",
       sub: "user1",
       jti: "jti-0123456789abcdef",
-      events: { "https://net.example/events/user.deleted": {} },
+      events: { "https://id.example/events/user.deleted": {} },
     });
   });
 
@@ -74,7 +74,7 @@ describe("newEventSender", () => {
     const fetcher = (async () =>
       new Response(null, { status: 500 })) as unknown as typeof fetch;
     const sender = newEventSender(
-      "https://net.example",
+      "https://id.example",
       () => parseEventSigningKey(KEY),
       fetcher,
     );
@@ -82,7 +82,7 @@ describe("newEventSender", () => {
   });
 
   it("鍵がなければ ExternalError（後で送り直す）", async () => {
-    const sender = newEventSender("https://net.example", async () => null);
+    const sender = newEventSender("https://id.example", async () => null);
     expect(unwrapErr(await sender.send(EVENT)).type).toBe("ExternalError");
   });
 });

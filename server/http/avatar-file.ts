@@ -13,5 +13,8 @@ export const avatarResponse = (file: AvatarFileView): Response => {
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
   // アップロードされたファイルが、ページとして実行されないように
   headers.set("X-Content-Type-Options", "nosniff");
+  // 自社のサービス（soko.nw-union.net など、同じサイトのサブドメイン）の画面に出す（ID トークンの picture）。
+  // 既定の same-origin のままだと、ブラウザがほかのサブドメインでの表示を止める. 同じサイトの外には出さない
+  headers.set("Cross-Origin-Resource-Policy", "same-site");
   return new Response(file.body, { headers });
 };

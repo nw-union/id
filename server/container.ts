@@ -38,7 +38,7 @@ export const container = () => ({
   // イベント集約: 自社のサービス（soko など）に、退会などを知らせる（outbox と SET の送信）
   eventUsecase: newEventUsecase(
     newOutboxRepository(db),
-    newEventSender(env.NET_ORIGIN?.replace(/\/+$/, ""), eventSigningKey),
+    newEventSender(env.ID_ORIGIN?.replace(/\/+$/, ""), eventSigningKey),
     systemClock,
     cryptoRandom,
   ),

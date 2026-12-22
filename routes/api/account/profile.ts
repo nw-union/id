@@ -7,7 +7,7 @@ import {
 import { respond } from "../../../server/http/error.ts";
 
 // 名前・イメージカラーを変える（{ name?, color? }。color の null は色を外す）。変えた後のプロフィールを返す。
-// net のトップの ACCOUNT のポップアップからも（ログイン中のセッションで）使う
+// id のトップの ACCOUNT のポップアップからも（ログイン中のセッションで）使う
 export const PATCH = defineHandler((c) =>
   withAccountUser(
     c,

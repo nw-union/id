@@ -22,9 +22,9 @@ import {
 } from "./server/oauth/scope.ts";
 import { onUserDeleted } from "./server/process/policy.ts";
 
-// net は NWU の ID 基盤（docs/design/split-from-soko.md）。better-auth で、次の 3 つを持つ:
+// id は NWU の ID 基盤（docs/design/split-from-soko.md）。better-auth で、次の 3 つを持つ:
 //   - ログイン（パスキーだけ）と、招待での登録・プロフィール・退会
-//   - OIDC のプロバイダー: 自社のサービス（soko など）が net でログインする
+//   - OIDC のプロバイダー: 自社のサービス（soko など）が id でログインする
 //   - OAuth 2.1 の認可サーバー: 外部のアプリ（MCP のクライアント）に、soko の /api/mcp を使うトークンを出す
 // プロフィール（名前・イメージカラー・アイコン）と招待のルールは domain/ にある。ここは better-auth とつなぐだけ
 
@@ -49,7 +49,7 @@ export default defineAuth(({ defaults }) => {
       : "http://localhost:5173",
   ).origin;
 
-  // ID トークン・userinfo に入れる、net 独自のクレーム（profile スコープのとき）。
+  // ID トークン・userinfo に入れる、id 独自のクレーム（profile スコープのとき）。
   // 自社のサービスは、表示（名前・色・アイコン）とホームの New の判定（登録日）に使う
   const profileClaims = (
     user: { image?: unknown; createdAt: Date | string } & Record<
@@ -231,7 +231,7 @@ export default defineAuth(({ defaults }) => {
       // 引き継ぎリンク（soko から写したメンバーが、元のアカウントでログインしてパスキーを作り直す）。server/http/claim-plugin.ts
       accountClaim(),
       ...(defaults.plugins ?? []),
-      // 登録後（ユーザー作成・ログインした後）に、パスキーを追加する。rpID は net のホスト名（soko のパスキーとは別）
+      // 登録後（ユーザー作成・ログインした後）に、パスキーを追加する。rpID は id のホスト名（soko のパスキーとは別）
       // パスキーがログインの唯一の手段なので、端末の本人確認（生体認証・PIN。UV）を必須にする。
       // required にすると、登録とログインの両方でサーバーが UV のフラグを確かめる（端末を持っているだけでは通らない）。
       // 発見可能なクレデンシャル（residentKey）も必須にし、ユーザー名を入れずにログインできるものだけを作る
@@ -266,13 +266,13 @@ export default defineAuth(({ defaults }) => {
         // 認可コード（PKCE 必須）とリフレッシュだけ。client_credentials は使わない
         grantTypes: ["authorization_code", "refresh_token"],
         // トークンの宛先（aud）。クライアントは、登録のときに結び付けたリソースにしか要求できない（enforcePerClientResources の既定）
-        //   - net の /api/account: 自社のサービスが、ログインと一緒に要求する（4.6）。ID トークン・リフレッシュトークンも出せるように、
+        //   - id の /api/account: 自社のサービスが、ログインと一緒に要求する（4.6）。ID トークン・リフレッシュトークンも出せるように、
         //     OIDC のスコープも許す（要求したスコープとの共通部分が、そのトークンのスコープになる）
         //   - soko の /api/mcp: 外部のアプリのトークンの宛先。使えるスコープは MCP のものだけ
         resources: [
           {
             identifier: accountResource(origin),
-            name: "net Account API",
+            name: "id Account API",
             allowedScopes: [...FIRST_PARTY_SCOPES],
           },
           {

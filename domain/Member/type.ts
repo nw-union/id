@@ -122,7 +122,7 @@ export interface ConnectedApp {
 }
 
 /**
- * 自社のサービス (soko など. net でログインするサービス)
+ * 自社のサービス (soko など. id でログインするサービス)
  *
  * 同意画面を出さない OAuth のクライアント (oauthClient.skipConsent). エンジニアが scripts/register-client.mjs で登録する
  */

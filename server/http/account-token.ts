@@ -1,6 +1,6 @@
 // アカウントの API（/api/account/*）のアクセストークンを確かめる（docs/design/split-from-soko.md の 4.6）。
 // 自社のサービス（soko など）のサーバーが、ログインで受け取ったアクセストークン（JWT）を Bearer で付けて呼ぶ。
-// net 自身の jwt プラグインの鍵（JWKS）で、署名・発行者（iss）・宛先（aud）・種類（typ）・期限・スコープを確かめる
+// id 自身の jwt プラグインの鍵（JWKS）で、署名・発行者（iss）・宛先（aud）・種類（typ）・期限・スコープを確かめる
 
 import { createLocalJWKSet, errors, type JSONWebKeySet, jwtVerify } from "jose";
 import { ACCOUNT_SCOPE, accountResource, oauthIssuer } from "../oauth/scope.ts";
@@ -26,8 +26,8 @@ const unauthorized = (message: string): AccountTokenResult => ({
 /**
  * アクセストークンを確かめ, ユーザー ID（sub）を返す
  * @param header Authorization ヘッダー
- * @param jwks net の公開鍵（jwt プラグインの getJwks）
- * @param origin net の origin（発行者とリソースの URL を作る）
+ * @param jwks id の公開鍵（jwt プラグインの getJwks）
+ * @param origin id の origin（発行者とリソースの URL を作る）
  */
 export const verifyAccountToken = async (
   header: string | null | undefined,

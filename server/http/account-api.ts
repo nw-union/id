@@ -1,6 +1,6 @@
 // アカウントの API（/api/account/*。docs/design/split-from-soko.md の 4.6）の共通の処理。
 // 自社のサービス（soko など）のサーバーが Bearer のアクセストークンで呼ぶ。
-// 一部（プロフィール・アイコン・招待）は net 自身の画面（トップの ACCOUNT のポップアップ）からも、ログイン中のセッション（Cookie）で呼ぶ
+// 一部（プロフィール・アイコン・招待）は id 自身の画面（トップの ACCOUNT のポップアップ）からも、ログイン中のセッション（Cookie）で呼ぶ
 
 import type { Context } from "hono";
 import { getUser } from "void/auth";
@@ -10,7 +10,7 @@ import { verifyAccountToken } from "./account-token.ts";
 import { voidAuth } from "./void-auth.ts";
 
 /**
- * net 自身の画面からの要求か. 別のサイトのページから Cookie 付きで送らせる（CSRF）のを防ぐ.
+ * id 自身の画面からの要求か. 別のサイトのページから Cookie 付きで送らせる（CSRF）のを防ぐ.
  * ブラウザが付ける Sec-Fetch-Site（同じ origin なら same-origin）か Origin で確かめる. どちらも無ければ断る
  */
 const isSameOrigin = (c: Context): boolean => {
@@ -21,7 +21,7 @@ const isSameOrigin = (c: Context): boolean => {
 
 /**
  * アクセストークンを確かめて, ユーザー ID を渡して handler を呼ぶ. トークンが正しくなければ 401・403.
- * allowSession なら, Authorization ヘッダーが無いときに, net 自身の画面からのログイン中のセッション（Cookie）でも受け付ける
+ * allowSession なら, Authorization ヘッダーが無いときに, id 自身の画面からのログイン中のセッション（Cookie）でも受け付ける
  */
 export const withAccountUser = async (
   c: Context,

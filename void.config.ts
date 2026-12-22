@@ -6,7 +6,7 @@ export default defineConfig({
   },
   // 公開先を明示する。これがないと、ダッシュボードで secret を足した版が本番のときに void deploy が止まる。
   // Worker の名前は id。D1・R2 の名前も Void がここから作る（id-db・id-storage）。
-  // 公開するのは id.nw-union.net だけにする。net は OIDC の発行者（iss）とパスキーの rpID をリクエストのホスト名から決めるので、
+  // 公開するのは id.nw-union.net だけにする。id は OIDC の発行者（iss）とパスキーの rpID をリクエストのホスト名から決めるので、
   // URL が 2 つあると発行者もパスキーも 2 つに分かれる（workers.dev は閉じる）
   cloudflare: {
     name: "id",
