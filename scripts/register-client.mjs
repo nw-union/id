@@ -4,7 +4,7 @@
 // ログインの戻り先の許可（auth.ts の validateRedirectUri）を作る。サービスを足すのに id のデプロイは要らない。
 // クライアントの決まり（リダイレクト先など）は、下の CLIENTS にコードで書く。変えるときは PR でレビューする。
 //
-//   bun scripts/register-client.mjs <soko|party> [--remote] [--origin https://…] [--id-origin https://…]
+//   bun scripts/register-client.mjs <soko|party|sgby> [--remote] [--origin https://…] [--id-origin https://…]
 //
 // --remote      デプロイ済みの本番 DB に登録する（省略するとローカル DB）
 // --origin      サービスの origin（既定: CLIENTS の本番かローカルの値）
@@ -43,6 +43,13 @@ const CLIENTS = {
 		postLogoutRedirectPaths: [],
 		// メンバーのデータを持たないので、退会のイベントは送らない
 		eventsPath: null,
+	},
+	sgby: {
+		name: "sgby",
+		origin: { remote: "https://sgby.nw-union.net", local: "http://127.0.0.1:5175" },
+		redirectPaths: ["/auth/callback"],
+		postLogoutRedirectPaths: ["/"],
+		eventsPath: "/api/id/events",
 	},
 };
 

@@ -346,6 +346,7 @@ bun scripts/create-invite.mjs --remote           # 最初のメンバーの招�
 ```sh
 bun scripts/register-client.mjs soko --remote   # 本番の DB に登録する（id を一度開いてから）
 bun scripts/register-client.mjs party --remote
+bun scripts/register-client.mjs sgby --remote
 ```
 
 1. クライアントの決まり（`client_id`・名前・リダイレクト先・ログアウト後の戻り先・イベントの送り先。party のようにメンバーのデータを持たないサービスは、イベントの送り先を `null` にする）は、`scripts/register-client.mjs` の `CLIENTS` にコードで書く。変えるときは PR でレビューする
