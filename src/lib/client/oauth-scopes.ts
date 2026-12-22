@@ -13,7 +13,7 @@ export const SCOPE_LABELS: Record<string, string> = {
 
 /** MCP のサービス。read のスコープがあれば、そのサービスを使う許可を求めている */
 export const MCP_SERVICES: { name: string; read: string }[] = [
-  { name: "soko", read: "soko:read" },
+  { name: "Soko", read: "soko:read" },
   { name: "WorkFlowz", read: "workflowz:read" },
 ];
 
@@ -34,6 +34,16 @@ export const WRITE_SCOPES = new Set([
 export const knownScopes = (scopes: string[]) =>
   scopes.filter((s) => s in SCOPE_LABELS);
 
-/** 要求されたスコープから、許可を求めているサービスの名前（どれの read も無ければ空） */
+/** スコープから、使う許可の対象になっているサービスの名前（どれの read も無ければ空） */
 export const requestedServices = (scopes: string[]) =>
   MCP_SERVICES.filter((s) => scopes.includes(s.read)).map((s) => s.name);
+
+/** 接続中のアプリの表示名。使えるサービスを添える（例: Claude (Soko)） */
+export const connectedAppLabel = (app: {
+  name: string | null;
+  scopes: string[];
+}) => {
+  const name = app.name ?? "名前のないアプリ";
+  const services = requestedServices(app.scopes);
+  return services.length === 0 ? name : `${name} (${services.join("・")})`;
+};

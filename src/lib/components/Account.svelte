@@ -7,6 +7,7 @@ import { useShared } from "@void/svelte";
 import { onMount } from "svelte";
 import { AVATAR_SIZE, isHexColor, NAME_MAX } from "../../../domain/Member/rule.ts";
 import { authClient, isPasskeyCancelled } from "../client/auth-client";
+import { connectedAppLabel, requestedServices } from "../client/oauth-scopes";
 import Avatar from "./Avatar.svelte";
 import ConfirmDialog from "./ConfirmDialog.svelte";
 
@@ -380,11 +381,12 @@ async function revokeInvite(id: number) {
 }
 
 // ---- 接続中のアプリ ----
-// MCP で soko を使う外部のアプリ（Claude・ChatGPT など）への許可. API はアカウントの API と同じ（/api/account/connections。ログイン中のセッションで呼ぶ）
+// MCP で soko・WorkFlowz を使う外部のアプリ（Claude・ChatGPT など）への許可. API はアカウントの API と同じ（/api/account/connections。ログイン中のセッションで呼ぶ）
 type AppItem = {
 	clientId: string;
 	name: string | null;
 	uri: string | null;
+	scopes: string[];
 	consentedAt: string;
 	lastUsedAt: string | null;
 };
@@ -402,9 +404,10 @@ async function loadApps() {
 }
 
 async function revokeApp(app: AppItem) {
+	const services = requestedServices(app.scopes).join("・") || "サービス";
 	const ok = await confirmDialog?.ask({
 		title: "接続を解除しますか？",
-		message: `「${app.name ?? "名前のないアプリ"}」は、あなたとして soko を使えなくなります（使用中のものは最長 1 時間で止まります）。もう一度使うには、アプリから接続し直してください。`,
+		message: `「${connectedAppLabel(app)}」は、あなたとして ${services} を使えなくなります（使用中のものは最長 1 時間で止まります）。もう一度使うには、アプリから接続し直してください。`,
 		confirmLabel: "解除",
 	});
 	if (!ok) return;
@@ -603,9 +606,9 @@ onMount(() => {
     <ul class="items">
       {#each apps as app (app.clientId)}
         <li>
-          <span class="item-name">{app.name ?? "(名前なし)"}</span>
+          <span class="item-name">{connectedAppLabel(app)}</span>
           <small>{new Date(app.lastUsedAt ?? app.consentedAt).toLocaleDateString("ja-JP")}</small>
-          <button type="button" class="btn small" onclick={() => revokeApp(app)} aria-label="{app.name ?? 'アプリ'} の接続を解除">解除</button>
+          <button type="button" class="btn small" onclick={() => revokeApp(app)} aria-label="{connectedAppLabel(app)} の接続を解除">解除</button>
         </li>
       {/each}
     </ul>
