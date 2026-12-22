@@ -39,7 +39,8 @@ export interface InviteRepositoryPort {
   // inviter の上限と, 数える招待の数
   readUsage(inviter: UserId, now: Date): ResultAsync<InviteUsage, AppError>;
 
-  // 数える招待が上限 (user.inviteLimit, なければ defaultLimit) 未満のときだけ保存する. 保存したら true
+  // 数える招待が上限 (user.inviteLimit, なければ defaultLimit) 未満のときだけ保存する. 保存したら true.
+  // inviter のユーザーがいなければ (退会した後など) 保存しない
   insertInviteIfUnderLimit(
     invite: NewInvite,
     defaultLimit: number,

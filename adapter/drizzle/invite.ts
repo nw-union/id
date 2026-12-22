@@ -57,14 +57,16 @@ export const newInviteRepository = (db: Database): InviteRepositoryPort => ({
       }),
     ),
 
-  // 件数の確認と追加を 1 文で行う. 同時に押されても上限を超えない
+  // ユーザーがいるか・件数の確認と追加を 1 文で行う. 同時に押されても上限を超えない.
+  // 退会した人の Cookie やアクセストークンはしばらく使えるので, ユーザーがいることも確かめる (いないと上限が defaultLimit になってしまう)
   insertInviteIfUnderLimit: (invite, defaultLimit, now) =>
     stepAsync(
       query("insertInviteIfUnderLimit", () =>
         db.run(sql`
         INSERT INTO invites (token_hash, inviter_user_id, expires_at)
         SELECT ${invite.tokenHash}, ${invite.inviterUserId}, ${toSqliteDatetime(invite.expiresAt)}
-        WHERE (SELECT COUNT(*) FROM invites
+        WHERE EXISTS (SELECT 1 FROM user WHERE id = ${invite.inviterUserId})
+          AND (SELECT COUNT(*) FROM invites
             WHERE inviter_user_id = ${invite.inviterUserId} AND ${counted(toSqliteDatetime(now))})
           < COALESCE((SELECT inviteLimit FROM user WHERE id = ${invite.inviterUserId}), ${defaultLimit})`),
       ),

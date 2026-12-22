@@ -68,6 +68,13 @@ export const FIRST_PARTY_SCOPE = FIRST_PARTY_SCOPES.join(" ");
 /** 外部のアプリが自分で登録する（DCR）ときに使えるスコープ。OIDC のログインには使わせない */
 export const DCR_SCOPES = [...MCP_SCOPES, OFFLINE_ACCESS];
 
+/**
+ * 外部のアプリからの認可の要求か. 自社のサービスは OIDC でログインするので必ず openid を要求し, 外部のアプリは openid を登録できない（DCR_SCOPES）.
+ * openid がなければ外部のアプリとみなす（見分けられないものは, 本人確認をする側に倒す）
+ */
+export const isExternalAppRequest = (scopes: readonly string[]): boolean =>
+  !scopes.includes("openid");
+
 /** MCP のエンドポイントのパス（soko・WorkFlowz で同じ） */
 export const MCP_PATH = "/api/mcp";
 /** id のアカウントの API のパス */

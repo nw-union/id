@@ -1,5 +1,6 @@
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
+import { match } from "@nw-union/nw-utils/lib/match";
 import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import { defineAuth } from "void/auth";
@@ -14,6 +15,7 @@ import {
   accountResource,
   DCR_SCOPES,
   FIRST_PARTY_SCOPES,
+  isExternalAppRequest,
   MCP_RESOURCES,
   OAUTH_SCOPES,
   OFFLINE_ACCESS,
@@ -89,6 +91,10 @@ export default defineAuth(({ defaults }) => {
       "/reset-password",
       "/send-verification-email",
       "/verify-email",
+      // 外部のアプリへの許可を変えるのは、同意画面（/oauth2/consent）と接続の解除（DELETE /api/account/connections/:clientId）だけにする。
+      // update-consent は本人確認なしでスコープを広げられ、delete-consent はリフレッシュトークンを残す
+      "/oauth2/update-consent",
+      "/oauth2/delete-consent",
     ],
     // パスキーの追加・削除とアカウントの削除は、この時間内にパスキーでログインし直したセッションでだけ受け付ける
     // （セッションが盗まれても、パスキーを差し替えて乗っ取られないように）。既定は 24 時間
@@ -265,6 +271,22 @@ export default defineAuth(({ defaults }) => {
         clientPrivileges: () => false,
         loginPage: "/login",
         consentPage: "/oauth/consent",
+        // 外部のアプリには、許可済みでも、ログインし直したばかりのセッションでだけ認可コードを出す（古ければ loginPage へ送り、ログインし直したら続ける）。
+        // 盗まれたセッションから、長く使えるリフレッシュトークンを取られないように。自社のサービスのログインは止めない。
+        // signup は本来は登録の続きのための設定だが、認可がどの入口（authorize・consent・ログインの後の続き）から進んでも
+        // コードを出す前に必ず呼ばれるので、ここで確かめる（hooks.before では、パスが /oauth2/authorize のときしか確かめられない）
+        signup: {
+          shouldRedirect: async ({ session, scopes }) =>
+            isExternalAppRequest(scopes) &&
+            match(
+              await container().memberUsecase.checkOAuthConsent({
+                sessionCreatedAt: new Date(session.createdAt),
+              }),
+            )
+              .ok(() => false)
+              .err(() => true)
+              .exhaustive(),
+        },
         scopes: OAUTH_SCOPES,
         // 認可コード（PKCE 必須）とリフレッシュだけ。client_credentials は使わない
         grantTypes: ["authorization_code", "refresh_token"],
