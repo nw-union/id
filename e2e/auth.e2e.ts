@@ -106,8 +106,8 @@ const newAuthenticator = async (userId: string) => {
     namedCurve: "P-256",
   });
   const jwk = publicKey.export({ format: "jwk" });
-  // COSE の公開鍵（EC2・ES256・P-256）
-  const cose = Buffer.concat([
+  // WebAuthn の公開鍵の形（RFC 9052。EC2・ES256・P-256）
+  const credentialKey = Buffer.concat([
     Buffer.from("a5010203262001215820", "hex"),
     Buffer.from(jwk.x ?? "", "base64url"),
     Buffer.from("225820", "hex"),
@@ -117,7 +117,7 @@ const newAuthenticator = async (userId: string) => {
   await sql(
     "INSERT INTO passkey (id, publicKey, userId, credentialID, counter, deviceType, backedUp) VALUES (?, ?, ?, ?, 0, 'singleDevice', 0)",
     id,
-    cose.toString("base64"),
+    credentialKey.toString("base64"),
     userId,
     id,
   ).run();
