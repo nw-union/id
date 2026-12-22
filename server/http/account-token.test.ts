@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { parseBearer, verifyAccountToken } from "./account-token.ts";
 
-const ORIGIN = "https://net.example.test";
+const ORIGIN = "https://id.example.test";
 const ISS = `${ORIGIN}/api/auth`;
 const AUD = `${ORIGIN}/api/account`;
 

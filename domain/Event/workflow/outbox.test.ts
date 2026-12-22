@@ -41,7 +41,7 @@ const random: RandomPort = {
 const SOKO: Subscriber = {
   type: "Subscriber",
   clientId: mustVo(newSubscriberId("soko")),
-  endpoint: mustVo(newEventEndpoint("https://soko.example/api/net/events")),
+  endpoint: mustVo(newEventEndpoint("https://soko.example/api/id/events")),
 };
 
 const pending = (id: number, attempts = 0): PendingEvent => ({

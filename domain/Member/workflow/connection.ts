@@ -1,5 +1,5 @@
 // ワークフロー: 外部のアプリ・自社のサービス (RevokeConnectedApp 外部のアプリへの許可を取り消す・RevokeSessionGrants ログアウトしたセッションから自社のサービスへの許可を取り消す・接続中のアプリの一覧・自社のサービスの origin)
-// 外部のアプリは MCP のクライアント (Claude・ChatGPT など). 自社のサービスは soko など, net でログインするサービス.
+// 外部のアプリは MCP のクライアント (Claude・ChatGPT など). 自社のサービスは soko など, id でログインするサービス.
 // どちらの許可も better-auth の oauth-provider が OAuth (OIDC) で発行する
 import { sequence, stepAsync } from "@nw-union/nw-utils/lib/rslt";
 import { newUserId } from "../../shared/vo.ts";

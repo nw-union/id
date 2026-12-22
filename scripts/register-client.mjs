@@ -1,14 +1,14 @@
 #!/usr/bin/env bun
-// 自社のサービス（soko など）を、net でログインする OIDC のクライアントとして DB に登録する（エンジニア用）。
-// 自社のサービスの一覧は DB（oauthClient の同意画面を出さないクライアント）が正で、net はそこから
-// ログインの戻り先の許可（auth.ts の validateRedirectUri）を作る。サービスを足すのに net のデプロイは要らない。
+// 自社のサービス（soko など）を、id でログインする OIDC のクライアントとして DB に登録する（エンジニア用）。
+// 自社のサービスの一覧は DB（oauthClient の同意画面を出さないクライアント）が正で、id はそこから
+// ログインの戻り先の許可（auth.ts の validateRedirectUri）を作る。サービスを足すのに id のデプロイは要らない。
 // クライアントの決まり（リダイレクト先など）は、下の CLIENTS にコードで書く。変えるときは PR でレビューする。
 //
-//   bun scripts/register-client.mjs soko [--remote] [--origin https://…] [--net-origin https://…]
+//   bun scripts/register-client.mjs soko [--remote] [--origin https://…] [--id-origin https://…]
 //
 // --remote      デプロイ済みの本番 DB に登録する（省略するとローカル DB）
 // --origin      サービスの origin（既定: CLIENTS の本番かローカルの値）
-// --net-origin  net の origin（既定: ローカルなら http://localhost:5173、--remote なら https://id.nw-union.net）
+// --id-origin   id の origin（既定: ローカルなら http://localhost:5173、--remote なら https://id.nw-union.net）
 //
 // 同じ client_id がもうあれば、設定を書き直し、client_secret も作り直す（前の client_secret は使えなくなる）。
 // client_secret はこの画面に 1 回だけ表示する。DB には better-auth と同じ形のハッシュだけを置く。
@@ -28,12 +28,12 @@ const CLIENTS = {
 		// ローカルの http の戻り先は、better-auth が web のクライアントに許さない（https だけ。auth.ts に allowInsecureRedirectUri が要る）。
 		// ローカルで soko とつなぐときは、それを足してから使う
 		origin: { remote: "https://soko.nw-union.net", local: "http://127.0.0.1:5174" },
-		// net でログインした後に戻る先（soko の OIDC の RP）
+		// id でログインした後に戻る先（soko の OIDC の RP）
 		redirectPaths: ["/auth/callback"],
-		// net でログアウトした後に戻る先
+		// id でログアウトした後に戻る先
 		postLogoutRedirectPaths: ["/"],
 		// 退会（user.deleted）のイベントの送り先（adapter/event/sender.ts）
-		eventsPath: "/api/net/events",
+		eventsPath: "/api/id/events",
 	},
 };
 
@@ -58,11 +58,11 @@ const remote = flag("remote");
 const origin = new URL(
 	option("origin") ?? (remote ? client.origin.remote : client.origin.local),
 ).origin;
-const netOrigin = new URL(
-	option("net-origin") ??
+const idOrigin = new URL(
+	option("id-origin") ??
 		(remote ? "https://id.nw-union.net" : "http://localhost:5173"),
 ).origin;
-const resource = accountResource(netOrigin);
+const resource = accountResource(idOrigin);
 
 // ---- DB ----
 const execute = (sql, { json = false } = {}) => {
@@ -86,14 +86,14 @@ const execute = (sql, { json = false } = {}) => {
 const text = (v) => (v === null ? "NULL" : `'${String(v).replaceAll("'", "''")}'`);
 const json = (v) => text(JSON.stringify(v));
 
-// アカウントの API のリソースは、net が起動したときに auth.ts の設定から作る。まだ無ければ、net を一度開いてもらう
+// アカウントの API のリソースは、id が起動したときに auth.ts の設定から作る。まだ無ければ、id を一度開いてもらう
 const found = execute(
 	`SELECT count(*) AS n FROM oauthResource WHERE identifier = ${text(resource)}`,
 	{ json: true },
 );
 if (JSON.stringify(found).match(/"n":\s*(\d+)/)?.[1] !== "1")
 	fail(
-		`net のリソース ${resource} が DB にありません。net（${netOrigin}）を一度開いてから、もう一度実行してください`,
+		`id のリソース ${resource} が DB にありません。id（${idOrigin}）を一度開いてから、もう一度実行してください`,
 	);
 
 // ---- client_secret ----
@@ -161,4 +161,4 @@ console.log(`
   client_secret: ${clientSecret}
 
 client_secret は、もう一度は表示されません。サービスの環境変数（secret）にだけ入れてください。
-net のデプロイは要りません（戻り先の許可は、DB のこの登録から作る）。`);
+id のデプロイは要りません（戻り先の許可は、DB のこの登録から作る）。`);

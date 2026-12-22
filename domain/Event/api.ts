@@ -1,5 +1,5 @@
 // イベント集約の入口の I/F（ユースケース）: EventUsecase と、Cmd / Evt。
-// net で起きたこと（退会など）を、net でログインする自社のサービス（soko など）に知らせる。
+// id で起きたこと（退会など）を、id でログインする自社のサービス（soko など）に知らせる。
 // 送り先ごとに outbox（event_outbox テーブル）に積み、cron（crons/deliver-events.ts）が署名つきの Security Event Token（RFC 8417）を POST する。
 // 設計は docs/design/split-from-soko.md の 5 章。出口の I/F（副作用）は port.ts に置く
 import type { ResultAsync } from "@nw-union/nw-utils/lib/rslt";

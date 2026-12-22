@@ -97,7 +97,7 @@ export type RedeemAccountClaimEvt = { userId: string };
 /**
  * UpdateProfile 名前・イメージカラーを変える
  *
- * プロフィールを変える唯一の入口 (アカウントの API. soko の画面と net の ACCOUNT のポップアップ・/welcome から).
+ * プロフィールを変える唯一の入口 (アカウントの API. soko の画面と id の ACCOUNT のポップアップ・/welcome から).
  * better-auth の update-user は閉じている (auth.ts). 送られてこなかった項目は変えない. color の null はイメージカラーを外す.
  * 入力が正しくなければ ValidationError, ユーザーがいなければ NotFoundError
  */
@@ -215,7 +215,7 @@ export type RevokeConnectedAppCmd = { userId: string; clientId: unknown };
 /**
  * RevokeSessionGrants ログアウトしたセッションから, 自社のサービスに出した許可を取り消す
  *
- * net のセッションが終わったとき (ログアウト), そのセッションでログインした自社のサービス
+ * id のセッションが終わったとき (ログアウト), そのセッションでログインした自社のサービス
  * (soko など, 同意画面を出さないクライアント) のリフレッシュトークンを消す.
  * 各サービスは次のセッションの更新で断られ, ログアウトになる. 外部のアプリ (MCP のクライアント) の許可は残す.
  * 当てはまるものがなくても成功

@@ -129,7 +129,7 @@ export interface ConnectionRepositoryPort {
   // 当てはまるものがなくても成功. 発行済みの JWT のアクセストークンは期限 (1 時間) まで使える
   deleteGrant(user: UserId, client: OAuthClientId): ResultAsync<void, AppError>;
 
-  // session (net のセッション) で発行した, 自社のサービス (同意画面を出さないクライアント) のリフレッシュトークンを消す.
+  // session (id のセッション) で発行した, 自社のサービス (同意画面を出さないクライアント) のリフレッシュトークンを消す.
   // セッションの行が消える前に呼ぶこと (better-auth は, セッションを消すとトークンの sessionId を空にする).
   // 当てはまるものがなくても成功
   deleteFirstPartyGrantsOfSession(

@@ -72,7 +72,7 @@ usecase → workflow/* → api・converter・type・vo・port → shared → lib
 - 確認と書き込みを 1 文で行う必要がある操作（招待の発行と消費、など）は、Port の 1 メソッドにして、その契約をコメントに書く
 - drizzle の `db.batch` は `db.run(sql)` を受け付けない。複数の文は 1 つずつ実行する
 - Void は使うバインディング（D1・R2 など）を `routes/`・`pages/`・`src/` などの import から決める。`server/`・`adapter/` だけで使うものは見つからないので、`void.config.ts` の `inference.bindings` に書く（R2 は `storage: true` にしている）
-- アカウントの API（`/api/account/*`）を net 自身の画面から Cookie のセッションで呼ばせるときは、`withAccountUser` に `{ allowSession: true }` を渡す（同じオリジンからの要求だけを受け付ける）。パスキーの操作が要るものは API にしない
+- アカウントの API（`/api/account/*`）を id 自身の画面から Cookie のセッションで呼ばせるときは、`withAccountUser` に `{ allowSession: true }` を渡す（同じオリジンからの要求だけを受け付ける）。パスキーの操作が要るものは API にしない
 - 日時は `ClockPort`、乱数は `RandomPort` から受け取る（ドメインで `new Date()`・`Math.random()` を直接使わない）
 - ログは `server/log/log.ts` の `log()`（`@nw-union/nw-utils` の `Logger`）から出す。`console.*` を直接使わない。出力先と最小レベルは環境変数 `LOG_ADAPTER`（json / console）と `LOG_LEVEL`。DB・ストレージ・外部サービスのエラーは `logAppError`（`server/log/logger.ts`）で残し、画面には出さない
 - Result は `@nw-union/nw-utils/lib/rslt` を使う（neverthrow は使わない）。`ResultAsync` は `Promise<Result>` なので、つなぐときは `stepAsync`（値を変えない処理は `throughAsync`）、まとめるときは `sequence`・`sequenceAsync`・`collect`、Web 層で取り出すときは `server/http/error.ts` の `respond`・`valueOrThrow` を使う

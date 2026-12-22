@@ -42,7 +42,7 @@ const isNotFresh = (error: { code?: string } | null | undefined) =>
 	error?.code === "SESSION_NOT_FRESH";
 
 async function signOut() {
-	// net のセッションを消すと、この端末でログインした自社のサービス（soko など）も、次の更新でログアウトになる（auth.ts）
+	// id のセッションを消すと、この端末でログインした自社のサービス（soko など）も、次の更新でログアウトになる（auth.ts）
 	await authClient.signOut();
 	window.location.href = "/";
 }
@@ -208,6 +208,13 @@ let passkeysLoaded = $state(false);
 let passkeyError = $state("");
 let passkeyNotice = $state("");
 
+// パスキーの名前は、どれも表示名（作ったときのもの）なので、一覧では作成日時で見分ける
+const createdLabel = (createdAt: Date | string) =>
+	new Date(createdAt).toLocaleString("ja-JP", {
+		dateStyle: "medium",
+		timeStyle: "short",
+	});
+
 async function loadPasskeys() {
 	const { data, error: err } = await authClient.passkey.listUserPasskeys();
 	if (err)
@@ -220,9 +227,9 @@ async function loadPasskeys() {
 async function addPasskey() {
 	passkeyError = "";
 	passkeyNotice = "";
-	const result = await authClient.passkey.addPasskey({
-		name: `パスキー ${passkeys.length + 1}`,
-	});
+	// 名前は、端末やパスワードマネージャーに出るアカウント名（WebAuthn の user.name）にもなる。
+	// 渡さないと better-auth は登録用の使い捨てのメールアドレスを使うので、表示名を渡す（一覧では作成日時で見分ける）
+	const result = await authClient.passkey.addPasskey({ name: user.name });
 	// ログインから時間が経っているときは、パスキーの画面を出す前に断られる。先に本人確認をする。
 	// 本人確認と追加でパスキーの画面を 1 回のタップで続けて出すと、ブラウザによっては 2 回目が拒まれるので、追加はもう一度押してもらう
 	if (isNotFresh(result?.error)) {
@@ -570,9 +577,8 @@ onMount(() => {
     <ul class="items">
       {#each passkeys as passkey (passkey.id)}
         <li>
-          <span class="item-name">{passkey.name ?? "(名前なし)"}</span>
-          <small>{new Date(passkey.createdAt).toLocaleDateString("ja-JP")}</small>
-          <button type="button" class="btn small" onclick={() => deletePasskey(passkey.id)} aria-label="{passkey.name ?? 'パスキー'} を削除">削除</button>
+          <span class="item-name">{createdLabel(passkey.createdAt)} に作成</span>
+          <button type="button" class="btn small" onclick={() => deletePasskey(passkey.id)} aria-label="{createdLabel(passkey.createdAt)} に作成したパスキーを削除">削除</button>
         </li>
       {/each}
     </ul>

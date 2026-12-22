@@ -2,7 +2,7 @@ import type { UserId } from "../shared/vo.ts";
 import type { EventEndpoint, EventId, EventType, SubscriberId } from "./vo.ts";
 
 /**
- * イベントを受ける自社のサービス (net でログインするクライアントのうち, events_uri を登録したもの)
+ * イベントを受ける自社のサービス (id でログインするクライアントのうち, events_uri を登録したもの)
  */
 export interface Subscriber {
   readonly type: "Subscriber";
