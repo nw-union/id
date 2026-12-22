@@ -176,20 +176,16 @@ sequenceDiagram
 
 ### soko からの引き継ぎ
 
-soko を id でのログインに切り替えるとき、soko のメンバーを**同じユーザー ID のまま** id に写す（soko の視聴記録などはユーザー ID で結び付いているため）。soko のパスキーは id では使えない（rpID が違う）ので、メンバーごとの**引き継ぎリンク**で元のアカウントに入り、パスキーを作り直してもらう。
+soko を id でのログインに切り替えたとき、soko のメンバーを**同じユーザー ID のまま** id に写した（soko の視聴記録などはユーザー ID で結び付いているため）。soko のパスキーは id では使えない（rpID が違う）ので、メンバーごとの**引き継ぎリンク**で元のアカウントに入り、パスキーを作り直してもらう。
 
 ```sh
-bun scripts/import-from-soko.mjs --remote                 # soko の本番 D1 を読んで、写す SQL を作る（中身を確かめる）
-bun scripts/import-from-soko.mjs --apply --remote         # id の本番 DB に写す（user・登録用の account・invites。upsert）
-bun scripts/import-from-soko.mjs --copy-avatars --remote  # アイコン画像を soko の R2 から id の R2 へ
 bun scripts/create-claim.mjs --remote                     # パスキーのない人全員の引き継ぎリンクを作る（--user <ID> で 1 人だけ）
 ```
 
 - **引き継ぎリンク**: `/claim?token=<トークン>`（`domain/Member/rule.ts` の `claimUrl`）。トークンの形とハッシュは招待と同じ。有効期限は既定 14 日（`--days`）。作り直すと前の未使用のリンクは消える
 - 開いただけでは使わない（リンクのプレビューで開かれても減らない）。「引き継ぐ」を押すと `POST /api/auth/claim/redeem`（`server/http/claim-plugin.ts`）がリンクを使用済みにして、その人のセッションを作り、`/welcome` でパスキーを作る
 - 使えるのは 1 回だけで、その人がパスキーを持っていないときだけ（`redeemAccountClaim`。確かめて使用済みにするのは 1 文の SQL）。パスキーを作った後にリンクが漏れても、乗っ取りには使えない。レート制限は 1 分に 5 回
-- 写すのは `user`・登録用の `account`（`providerId = 'credential'`）・`invites`。パスキー・セッション・OAuth のトークンと同意は写さない（全員ログインし直し、MCP はつなぎ直し）。`REPLACE` ではなく upsert にしている（`REPLACE` は行を消して入れ直すので、id で作ったパスキーなどが ON DELETE CASCADE で消える）
-- soko の D1・R2 は wrangler で読む（`bunx wrangler login` しておく）
+- 写したのは `user`・登録用の `account`・`invites` とアイコン画像。パスキー・セッション・OAuth のトークンと同意は写していない。soko の元のテーブルは消したので、写すスクリプト（`import-from-soko.mjs`）も消した（2026-12-22）
 
 ### 外部のアプリ（MCP）
 

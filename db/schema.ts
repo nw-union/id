@@ -20,7 +20,7 @@ export const invites = sqliteTable("invites", {
   createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
 });
 
-// 引き継ぎリンク。soko から写したメンバー（scripts/import-from-soko.mjs）が、元のアカウント（同じユーザー ID）に入り、パスキーを作り直すためのもの。
+// 引き継ぎリンク。soko から写したメンバーが、元のアカウント（同じユーザー ID）に入り、パスキーを作り直すためのもの。
 // エンジニアが scripts/create-claim.mjs で作り、本人に渡す。開いてボタンを押すと、その人としてログインし（server/http/claim-plugin.ts）、/welcome でパスキーを作る。
 // 招待と同じく、トークンは保存せず SHA-256 のハッシュだけを持つ。1 回だけ使え、パスキーをすでに持っている人には使えない
 export const accountClaims = sqliteTable("account_claims", {

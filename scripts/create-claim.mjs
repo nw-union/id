@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// 引き継ぎリンクを作る（エンジニア用）。soko から写したメンバー（scripts/import-from-soko.mjs）が、
+// 引き継ぎリンクを作る（エンジニア用）。soko から写したメンバーが、
 // 元のアカウント（同じユーザー ID）に入ってパスキーを作り直すためのもの。リンクは本人にだけ渡す。
 //
 //   bun scripts/create-claim.mjs [--remote] [--user <ユーザー ID>] [--days 14] [--origin https://…]
