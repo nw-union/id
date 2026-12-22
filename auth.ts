@@ -274,7 +274,7 @@ export default defineAuth(({ defaults }) => {
         // 外部のアプリには、許可済みでも、ログインし直したばかりのセッションでだけ認可コードを出す（古ければ loginPage へ送り、ログインし直したら続ける）。
         // 盗まれたセッションから、長く使えるリフレッシュトークンを取られないように。自社のサービスのログインは止めない。
         // signup は本来は登録の続きのための設定だが、認可がどの入口（authorize・consent・ログインの後の続き）から進んでも
-        // コードを出す前に必ず呼ばれるので、ここで確かめる（hooks.before では、パスが /oauth2/authorize のときしか確かめられない）
+        // コードを出す前に、セッションと要求されたスコープを渡して必ず呼ばれるので、ここで確かめる
         signup: {
           shouldRedirect: async ({ session, scopes }) =>
             isExternalAppRequest(scopes) &&
