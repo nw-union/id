@@ -86,4 +86,5 @@ usecase → workflow/* → api・converter・type・vo・port → shared → lib
 
 - ワークフロー（`workflow/<名前>.ts`）・`converter.ts`・`vo.ts` には、実装と同じ場所に `*.test.ts` を書く（`bun test`）。ワークフローのテストには、Step（純粋な関数）のテストと、fake の Port を使った操作のテストの両方を置く。`usecase.ts` には、`…Usecase` の操作がそろっていることを確かめるテストを書く。Result の取り出しと fake の戻り値には `@nw-union/nw-utils/lib/rslt/testing` の `unwrap`・`unwrapErr`・`okAsync`・`errAsync` を使う
 - fake の Port では SQL・エイリアス・CLI からの読み込みの問題は見つからない。adapter や `auth.ts` から辿られるファイルを変えたら、`bun run build` と `bunx void db generate` も通ることを確かめる
+- better-auth の設定・フック（`auth.ts`）や画面の出し分けを変えたら、`e2e/` の結合テストに足す。`bun run build` の後に `bun run test:e2e`（ビルドしたアプリを Node から動かす）
 - `bun run check` で、フォーマット・lint・型チェック・テストをまとめて確かめる

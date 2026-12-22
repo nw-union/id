@@ -227,6 +227,22 @@ type RevokeSessionGrants = (
 export type RevokeSessionGrantsCmd = { sessionId: string };
 
 /**
+ * MoveSessionGrants 古いセッションで出した許可を, 新しいセッションに付け替える
+ *
+ * 同じブラウザで同じ人がログインし直した (本人確認し直した) とき, 古いセッションを終わらせる前に呼ぶ.
+ * 付け替えないと, 古いセッションの終わりをログアウトとみなし, 自社のサービス (soko など) までログアウトになる.
+ * 当てはまるものがなくても成功
+ */
+type MoveSessionGrants = (
+  cmd: MoveSessionGrantsCmd,
+) => ResultAsync<void, AppError>;
+
+export type MoveSessionGrantsCmd = {
+  fromSessionId: string;
+  toSessionId: string;
+};
+
+/**
  * CleanupUnusedApps 使われていない外部のアプリの登録を消す
  *
  * 外部のアプリはログインと同意の前に自分を登録する (DCR) ので, 途中でやめたり許可を取り消したりすると, 登録だけが残る.
@@ -279,6 +295,21 @@ type HasPasskey = (
 
 export type HasPasskeyQuery = { userId: string };
 export type PasskeyStatusView = { hasPasskey: boolean };
+
+/**
+ * 登録の途中の人が, 今のセッションでパスキーを作れるか (/welcome・/claim の出し分けに使う)
+ *
+ * パスキーを作れるのは, ログイン (登録・引き継ぎ) したばかりのセッションだけ
+ */
+type GetPasskeySetup = (
+  q: GetPasskeySetupQuery,
+) => ResultAsync<PasskeySetupView, AppError>;
+
+export type GetPasskeySetupQuery = { userId: string; sessionCreatedAt: Date };
+export type PasskeySetupView = {
+  // done: もう作った / ready: 今のセッションで作れる / expired: 時間が経ち, 新しいリンクで入り直さないと作れない
+  status: "done" | "ready" | "expired";
+};
 
 /**
  * アイコン画像のファイル (配信に使う). キーの形が違うか, 画像がなければ NotFoundError
@@ -345,6 +376,7 @@ export interface MemberUsecase {
   // Commands: 外部のアプリ・自社のサービス
   revokeConnectedApp: RevokeConnectedApp;
   revokeSessionGrants: RevokeSessionGrants;
+  moveSessionGrants: MoveSessionGrants;
   cleanupUnusedApps: CleanupUnusedApps;
 
   // Queries
@@ -352,6 +384,7 @@ export interface MemberUsecase {
   getProfile: GetProfile;
   getDisplayUser: GetDisplayUser;
   hasPasskey: HasPasskey;
+  getPasskeySetup: GetPasskeySetup;
   getAvatarFile: GetAvatarFile;
   listConnectedApps: ListConnectedApps;
   listFirstPartyOrigins: ListFirstPartyOrigins;

@@ -32,12 +32,14 @@ describe("newMemberUsecase", () => {
         // Commands: 外部のアプリ・自社のサービス
         "revokeConnectedApp",
         "revokeSessionGrants",
+        "moveSessionGrants",
         "cleanupUnusedApps",
         // Queries
         "listInvites",
         "getProfile",
         "getDisplayUser",
         "hasPasskey",
+        "getPasskeySetup",
         "getAvatarFile",
         "listConnectedApps",
         "listFirstPartyOrigins",

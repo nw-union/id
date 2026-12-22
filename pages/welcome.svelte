@@ -75,10 +75,8 @@
           return;
         }
         // 登録から時間が経つと（auth.ts の FRESH_AGE_SECONDS）、パスキーを作れなくなる
-        error =
-          added.error.code === "SESSION_NOT_FRESH"
-            ? "登録から時間が経ったため、パスキーを作れません。招待してくれたメンバーに、新しい招待リンクをもらってください"
-            : "パスキーを作れませんでした。もう一度お試しください";
+        if (added.error.code === "SESSION_NOT_FRESH") mode = "expired";
+        else error = "パスキーを作れませんでした。もう一度お試しください";
         return;
       }
       // 名前をアカウントの API で変えたときは、セッションの Cookie（auth.ts の cookieCache）に古い名前が残るので、DB から読み直す
@@ -94,9 +92,33 @@
       pending = false;
     }
   }
+
+  // パスキーを作らずにやめる（共有の端末で、登録の途中の状態を残さないように）
+  async function signOut() {
+    error = "";
+    pending = true;
+    try {
+      const res = await authClient.signOut();
+      if (res.error) {
+        error = "ログアウトできませんでした。もう一度お試しください";
+        return;
+      }
+      window.location.href = "/";
+    } finally {
+      pending = false;
+    }
+  }
 </script>
 
-{#if mode === "invalid"}
+{#if mode === "expired"}
+  <h1>LINK EXPIRED</h1>
+  <p>時間が経ったため、この画面ではパスキーを作れなくなりました。新しいリンクをもらって、開き直してください。</p>
+  <p>招待で登録した人は、招待してくれたメンバーに新しい招待リンクをもらってください。soko から引き継いだ人は、引き継ぎリンクを送ってくれた人に新しい引き継ぎリンクをもらってください（招待リンクで登録すると別のアカウントになり、記録を引き継げません）。</p>
+  {#if error}
+    <p role="alert" class="error">{error}</p>
+  {/if}
+  <button type="button" class="btn" onclick={signOut} disabled={pending} aria-busy={pending}>ログアウト</button>
+{:else if mode === "invalid"}
   <h1>INVALID INVITE</h1>
   <p>招待リンクが正しくないか、期限切れか、すでに使われています。招待してくれたメンバーに、新しい招待リンクをもらってください。</p>
   <a class="btn" href="/">トップへ</a>

@@ -1,4 +1,4 @@
-// ワークフロー: アカウント (CheckPasskeyDeletion パスキーを削除してよいか確かめる・CheckOAuthConsent 外部のアプリへの許可を受け付けてよいか確かめる・CleanupDeletedUser 退会したユーザーの後始末をする・パスキーを作ったか)
+// ワークフロー: アカウント (CheckPasskeyDeletion パスキーを削除してよいか確かめる・CheckOAuthConsent 外部のアプリへの許可を受け付けてよいか確かめる・CleanupDeletedUser 退会したユーザーの後始末をする・パスキーを作ったか・今のセッションでパスキーを作れるか)
 import { match } from "@nw-union/nw-utils/lib/match";
 import {
   err,
@@ -15,7 +15,7 @@ import {
 } from "../../shared/error.ts";
 import type { ClockPort } from "../../shared/port.ts";
 import { newUserId } from "../../shared/vo.ts";
-import type { MemberUsecase } from "../api.ts";
+import type { MemberUsecase, PasskeySetupView } from "../api.ts";
 import type { AvatarStoragePort, ProfileRepositoryPort } from "../port.ts";
 import { removeOldAvatar } from "./avatar.ts";
 
@@ -47,6 +47,24 @@ export const ensureFreshSession = (
   now.getTime() - sessionCreatedAt.getTime() >= FRESH_AGE_SECONDS * 1000
     ? err(newForbiddenError("Session is not fresh", "SESSION_NOT_FRESH"))
     : ok(undefined);
+
+// ----------------------------------------------------------------------------
+// Step: 登録の途中の人がパスキーを作れるか
+// ----------------------------------------------------------------------------
+/**
+ * パスキーの数とセッションの新しさから, パスキーの作成の状態を決める
+ */
+export const decidePasskeySetup = (
+  passkeyCount: number,
+  sessionCreatedAt: Date,
+  now: Date,
+): PasskeySetupView =>
+  passkeyCount > 0
+    ? { status: "done" }
+    : match(ensureFreshSession(sessionCreatedAt, now))
+        .ok((): PasskeySetupView => ({ status: "ready" }))
+        .err((): PasskeySetupView => ({ status: "expired" }))
+        .exhaustive();
 
 // ----------------------------------------------------------------------------
 // Step: パスキーの削除の確認
@@ -93,6 +111,7 @@ export const newAccountWorkflow = (
   | "checkOAuthConsent"
   | "cleanupDeletedUser"
   | "hasPasskey"
+  | "getPasskeySetup"
 > => ({
   /**
    * パスキーを削除してよいか確かめる
@@ -131,5 +150,18 @@ export const newAccountWorkflow = (
       r.countPasskeys,
       // Step 3. View に組み立てる
       (count) => ({ hasPasskey: count > 0 }),
+    ),
+
+  /**
+   * 今のセッションでパスキーを作れるか
+   */
+  getPasskeySetup: ({ userId, sessionCreatedAt }) =>
+    stepAsync(
+      // Step 1. バリデーション: string -> UserId
+      newUserId(userId),
+      // Step 2. 数える
+      r.countPasskeys,
+      // Step 3. 状態を決める
+      (count) => decidePasskeySetup(count, sessionCreatedAt, clock.now()),
     ),
 });
