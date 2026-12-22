@@ -5,7 +5,7 @@ import {
   okAsync,
   unwrap,
   unwrapErr,
-} from "../../../lib/rslt-test.ts";
+} from "@nw-union/nw-utils/lib/rslt/testing";
 import { newStorageError } from "../../shared/error.ts";
 import type { ClockPort, RandomPort } from "../../shared/port.ts";
 import type { AvatarStoragePort, ProfileRepositoryPort } from "../port.ts";

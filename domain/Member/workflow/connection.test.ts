@@ -4,7 +4,7 @@ import {
   okAsync,
   unwrap,
   unwrapErr,
-} from "../../../lib/rslt-test.ts";
+} from "@nw-union/nw-utils/lib/rslt/testing";
 import { newDatabaseError } from "../../shared/error.ts";
 import { mustVo } from "../../shared/vo.ts";
 import type { ConnectionRepositoryPort } from "../port.ts";

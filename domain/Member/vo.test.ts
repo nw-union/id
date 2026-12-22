@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { isErr } from "@nw-union/nw-utils/lib/rslt";
-import { unwrap } from "../../lib/rslt-test.ts";
+import { unwrap } from "@nw-union/nw-utils/lib/rslt/testing";
 import {
   createAvatarKey,
   createInviteToken,

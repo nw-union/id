@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { unwrap, unwrapErr } from "@nw-union/nw-utils/lib/rslt/testing";
 import { decodeJwt, decodeProtectedHeader } from "jose";
-import { unwrap, unwrapErr } from "../../lib/rslt-test.ts";
 import type { PendingEvent } from "../../domain/Event/type.ts";
 import { newEventSender, parseEventSigningKey } from "./sender.ts";
 

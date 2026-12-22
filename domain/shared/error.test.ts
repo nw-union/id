@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { match } from "@nw-union/nw-utils/lib/match";
+import { unwrapErr } from "@nw-union/nw-utils/lib/rslt/testing";
 import { newVo, v } from "@nw-union/nw-utils/lib/vo";
-import { unwrapErr } from "../../lib/rslt-test.ts";
 import {
   type AppError,
   firstDetail,
