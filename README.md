@@ -407,6 +407,7 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | :-- | :-- | :-- |
 | WF | `revokeConnectedApp` | 外部のアプリ（MCP のクライアント）への許可を取り消す |
 | WF | `revokeSessionGrants` | id からログアウトしたとき、そのセッションで自社のサービスに出したリフレッシュトークンを消す |
+| WF | `cleanupUnusedApps` | 誰の許可もトークンも残っていない外部のアプリの登録を、登録から 24 時間たっていれば消す。`crons/cleanup-unused-apps.ts` が 1 日 1 回呼ぶ |
 | Qry | `listConnectedApps` | 許可している外部のアプリの一覧 |
 | Qry | `listFirstPartyOrigins` | 自社のサービスの戻り先の origin。ログインの戻り先の許可リストに入れる |
 

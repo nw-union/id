@@ -1,7 +1,8 @@
-// ワークフロー: 外部のアプリ・自社のサービス (RevokeConnectedApp 外部のアプリへの許可を取り消す・RevokeSessionGrants ログアウトしたセッションから自社のサービスへの許可を取り消す・接続中のアプリの一覧・自社のサービスの origin)
+// ワークフロー: 外部のアプリ・自社のサービス (RevokeConnectedApp 外部のアプリへの許可を取り消す・RevokeSessionGrants ログアウトしたセッションから自社のサービスへの許可を取り消す・CleanupUnusedApps 使われていない外部のアプリの登録を消す・接続中のアプリの一覧・自社のサービスの origin)
 // 外部のアプリは MCP のクライアント (Claude・ChatGPT など). 自社のサービスは soko など, id でログインするサービス.
 // どちらの許可も better-auth の oauth-provider が OAuth (OIDC) で発行する
 import { sequence, stepAsync } from "@nw-union/nw-utils/lib/rslt";
+import type { ClockPort } from "../../shared/port.ts";
 import { newUserId } from "../../shared/vo.ts";
 import type { MemberUsecase } from "../api.ts";
 import { convToConnectedAppDto } from "../converter.ts";
@@ -17,12 +18,22 @@ type ConnectionRepository = Pick<
   | "listConnectedApps"
   | "deleteGrant"
   | "deleteFirstPartyGrantsOfSession"
+  | "deleteUnusedApps"
   | "listFirstPartyServices"
 >;
 
 // ----------------------------------------------------------------------------
 // Step
 // ----------------------------------------------------------------------------
+/** 使われていないアプリの登録を残しておく時間. 接続の途中 (登録してから同意するまで) のものを消さないため */
+const UNUSED_APP_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * この日時より前に登録されたアプリを, 使われていなければ消してよい
+ */
+export const unusedAppCutoff = (now: Date): Date =>
+  new Date(now.getTime() - UNUSED_APP_GRACE_MS);
+
 /**
  * 自社のサービスに登録した戻り先・ログアウト後の戻り先の origin (重複なし). URL でないものは無視する
  */
@@ -47,10 +58,12 @@ export const collectFirstPartyOrigins = (
 // ----------------------------------------------------------------------------
 export const newConnectionWorkflow = (
   r: ConnectionRepository,
+  clock: ClockPort,
 ): Pick<
   MemberUsecase,
   | "revokeConnectedApp"
   | "revokeSessionGrants"
+  | "cleanupUnusedApps"
   | "listConnectedApps"
   | "listFirstPartyOrigins"
 > => ({
@@ -74,6 +87,17 @@ export const newConnectionWorkflow = (
       newSessionId(sessionId),
       // Step 2. DB 削除 (リフレッシュトークン)
       r.deleteFirstPartyGrantsOfSession,
+    ),
+
+  /**
+   * 使われていない外部のアプリの登録を消す
+   */
+  cleanupUnusedApps: () =>
+    stepAsync(
+      // Step 1. DB 削除 (許可もトークンもない登録)
+      r.deleteUnusedApps(unusedAppCutoff(clock.now())),
+      // Step 2. Evt に組み立てる
+      (deleted) => ({ deleted }),
     ),
 
   /**

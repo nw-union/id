@@ -136,6 +136,11 @@ export interface ConnectionRepositoryPort {
     session: SessionId,
   ): ResultAsync<void, AppError>;
 
+  // before より前に登録された外部のアプリのうち, 誰の許可もトークンも残っていないものの登録を消し, 消した数を返す.
+  // 登録を消すと許可とトークンも連動して消えるので, 残っていないことの確認と削除は 1 文で行うこと.
+  // 自社のサービス (同意画面を出さないクライアント) は消さない. 当てはまるものがなくても成功
+  deleteUnusedApps(before: Date): ResultAsync<number, AppError>;
+
   // 自社のサービス (同意画面を出さない, 止めていないクライアント) の一覧
   listFirstPartyServices(): ResultAsync<FirstPartyService[], AppError>;
 }

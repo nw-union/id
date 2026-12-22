@@ -226,6 +226,17 @@ type RevokeSessionGrants = (
 
 export type RevokeSessionGrantsCmd = { sessionId: string };
 
+/**
+ * CleanupUnusedApps 使われていない外部のアプリの登録を消す
+ *
+ * 外部のアプリはログインと同意の前に自分を登録する (DCR) ので, 途中でやめたり許可を取り消したりすると, 登録だけが残る.
+ * 誰の許可もトークンも残っていないものを消す. 接続の途中のものを消さないよう, 登録から 24 時間は残す.
+ * 当てはまるものがなくても成功
+ */
+type CleanupUnusedApps = () => ResultAsync<CleanupUnusedAppsEvt, AppError>;
+
+export type CleanupUnusedAppsEvt = { deleted: number };
+
 // ----------------------------------------------------------------------------
 // Queries
 // ----------------------------------------------------------------------------
@@ -334,6 +345,7 @@ export interface MemberUsecase {
   // Commands: 外部のアプリ・自社のサービス
   revokeConnectedApp: RevokeConnectedApp;
   revokeSessionGrants: RevokeSessionGrants;
+  cleanupUnusedApps: CleanupUnusedApps;
 
   // Queries
   listInvites: ListInvites;

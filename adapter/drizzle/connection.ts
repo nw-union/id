@@ -109,6 +109,23 @@ export const newConnectionRepository = (
       () => undefined,
     ),
 
+  // 登録を消すと許可とトークンも連動して消える（ON DELETE CASCADE）。確認した後に許可されたものを消さないよう、1 文で行う
+  deleteUnusedApps: (before) =>
+    stepAsync(
+      query("deleteUnusedApps", () =>
+        db.all<{ clientId: string }>(
+          sql`DELETE FROM oauthClient
+              WHERE (skipConsent IS NULL OR skipConsent = 0)
+                AND createdAt < ${before.getTime()}
+                AND NOT EXISTS (SELECT 1 FROM oauthConsent c WHERE c.clientId = oauthClient.clientId)
+                AND NOT EXISTS (SELECT 1 FROM oauthRefreshToken r WHERE r.clientId = oauthClient.clientId)
+                AND NOT EXISTS (SELECT 1 FROM oauthAccessToken a WHERE a.clientId = oauthClient.clientId)
+              RETURNING clientId`,
+        ),
+      ),
+      (rows) => rows.length,
+    ),
+
   listFirstPartyServices: () =>
     stepAsync(
       query("listFirstPartyServices", () =>
