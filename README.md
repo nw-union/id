@@ -21,7 +21,7 @@ NWU のメンバー管理・認証（OIDC）基盤
 id は NWU の **ID 基盤**。OpenID Connect のプロバイダー（IdP）と OAuth 2.1 の認可サーバーを兼ね、「その人が誰か」を決めるのは id だけにする。
 
 - **自社のサービス**（soko など）は、id に OIDC でログインさせてもらう側（RP）になる。ユーザー・パスキー・セッションは持たない
-- **外部のアプリ**（Claude・ChatGPT などの MCP クライアント）には、id が soko の `/api/mcp` を使うためのトークンを出す。soko はそれを検証するだけ
+- **外部のアプリ**（Claude・ChatGPT などの MCP クライアント）には、id が soko・WorkFlowz の `/api/mcp` を使うためのトークンを出す。サービスはそれを検証するだけ
 - つなぎ方は標準のプロトコルだけ。どの経路も「**id が署名した JWT を、相手が id の公開鍵（JWKS）で検証する**」形にそろえている
 
 ```
@@ -96,8 +96,8 @@ id のアカウントのことは、すべて id のトップ（`/`）の **ACCO
 | :-- | :-- | :-- |
 | 登録 | エンジニアが `scripts/register-client.mjs` で DB に登録する（下の「サービスの登録」）。持ち主は NWU（`referenceId = "nwu"`。人に結び付けない） | 動的登録（DCR）。認証なしで誰でも登録できる。PKCE 必須 |
 | 種類 | confidential（`client_secret_basic`） | public・ネイティブ（ループバックのコールバックも可） |
-| スコープ | `openid` `profile` `offline_access` `account` | `soko:read` `soko:write` `soko:admin` `offline_access` |
-| 宛先（`aud`） | `<id>/api/account` | `<soko>/api/mcp` |
+| スコープ | `openid` `profile` `offline_access` `account` | `soko:read` `soko:write` `soko:admin` `workflowz:read` `workflowz:write` `offline_access` |
+| 宛先（`aud`） | `<id>/api/account` | `<soko>/api/mcp`・`<workflowz>/api/mcp`（トークンのスコープはリソースごとに、そのサービスのものだけ） |
 | 同意画面 | 出さない（`skip_consent`） | id の `/oauth/consent`。書き込みのスコープは最初はオフ |
 
 - グラントは `authorization_code` と `refresh_token` だけ（`client_credentials` は使わない）
