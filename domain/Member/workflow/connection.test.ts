@@ -13,11 +13,14 @@ import { newOAuthClientId } from "../vo.ts";
 import {
   collectFirstPartyOrigins,
   newConnectionWorkflow,
+  unusedAppCutoff,
 } from "./connection.ts";
 
 // ----------------------------------------------------------------------------
 // Fake・テストデータ
 // ----------------------------------------------------------------------------
+const NOW = new Date("2026-12-23T00:00:00Z");
+
 const APP: ConnectedApp = {
   type: "ConnectedApp",
   clientId: mustVo(newOAuthClientId("client1")),
@@ -40,6 +43,7 @@ const newFakes = (
 ) => {
   const deleted: { user: string; client: string }[] = [];
   const deletedSessions: string[] = [];
+  const cutoffs: Date[] = [];
   const repo: ConnectionRepositoryPort = {
     listConnectedApps: () =>
       init.fail ? errAsync(newDatabaseError("select")) : okAsync([APP]),
@@ -55,12 +59,21 @@ const newFakes = (
         ? errAsync(newDatabaseError("delete"))
         : okAsync(undefined);
     },
+    deleteUnusedApps: (before) => {
+      cutoffs.push(before);
+      return init.fail ? errAsync(newDatabaseError("delete")) : okAsync(2);
+    },
     listFirstPartyServices: () =>
       init.fail
         ? errAsync(newDatabaseError("select"))
         : okAsync(init.services ?? [SOKO]),
   };
-  return { wf: newConnectionWorkflow(repo), deleted, deletedSessions };
+  return {
+    wf: newConnectionWorkflow(repo, { now: () => NOW }),
+    deleted,
+    deletedSessions,
+    cutoffs,
+  };
 };
 
 // ----------------------------------------------------------------------------
@@ -138,6 +151,34 @@ describe("revokeConnectedApp", () => {
       userId: "user1",
       clientId: "client1",
     });
+    expect(unwrapErr(actual).type).toBe("DatabaseError");
+  });
+});
+
+// ----------------------------------------------------------------------------
+// cleanupUnusedApps
+// ----------------------------------------------------------------------------
+describe("unusedAppCutoff", () => {
+  it("24 時間前を返す", () => {
+    expect(unusedAppCutoff(NOW)).toEqual(new Date("2026-12-22T00:00:00Z"));
+  });
+});
+
+describe("cleanupUnusedApps", () => {
+  it("登録から 24 時間たったものを対象に消し, 消した数を返す", async () => {
+    // Arrange:
+    const { wf, cutoffs } = newFakes();
+
+    // Act:
+    const actual = await wf.cleanupUnusedApps();
+
+    // Assert:
+    expect(unwrap(actual)).toEqual({ deleted: 2 });
+    expect(cutoffs).toEqual([new Date("2026-12-22T00:00:00Z")]);
+  });
+
+  it("DB で失敗したら DatabaseError", async () => {
+    const actual = await newFakes({ fail: true }).wf.cleanupUnusedApps();
     expect(unwrapErr(actual).type).toBe("DatabaseError");
   });
 });

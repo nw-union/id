@@ -29,5 +29,5 @@ export const newMemberUsecase = (
   ...newProfileWorkflow(profile, clock),
   ...newAvatarWorkflow(profile, avatar, clock, random),
   ...newAccountWorkflow(profile, avatar, clock),
-  ...newConnectionWorkflow(connection),
+  ...newConnectionWorkflow(connection, clock),
 });
