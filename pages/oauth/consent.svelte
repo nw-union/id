@@ -1,6 +1,6 @@
 <script lang="ts">
   import { authClient, isPasskeyCancelled } from "../../src/lib/client/auth-client";
-  import { knownScopes, REQUIRED_SCOPES, SCOPE_LABELS, WRITE_SCOPES } from "../../src/lib/client/oauth-scopes";
+  import { knownScopes, MCP_SERVICES, REQUIRED_SCOPES, requestedServices, SCOPE_LABELS, WRITE_SCOPES } from "../../src/lib/client/oauth-scopes";
   import type { Props } from "./consent.server";
 
   let { clientName, clientUri, known, redirectHost, scopes, fresh }: Props = $props();
@@ -11,7 +11,9 @@
     Object.fromEntries(shown.map((s) => [s, !WRITE_SCOPES.has(s)])),
   );
   const selected = $derived(shown.filter((s) => checked[s]));
-  const canAccept = $derived(selected.includes("soko:read"));
+  // どれかのサービスの read があれば許可できる（read は外せないので、要求されていれば選ばれている）
+  const services = requestedServices(shown);
+  const canAccept = $derived(MCP_SERVICES.some((s) => selected.includes(s.read)));
 
   let error = $state("");
   let pending = $state<"accept" | "deny" | "reauth" | null>(null);
@@ -57,7 +59,7 @@
   <p role="alert" class="error">このアプリは登録されていません。アプリからもう一度接続し直してください。</p>
 {:else}
   <p class="lead">
-    <strong>「{clientName ?? "名前のないアプリ"}」</strong>を名乗るアプリが、あなたとして soko を使う許可を求めています。
+    <strong>「{clientName ?? "名前のないアプリ"}」</strong>を名乗るアプリが、あなたとして {services.length > 0 ? services.join("・") : "NWU のサービス"} を使う許可を求めています。
   </p>
   <dl class="meta">
     {#if clientUri}
@@ -80,7 +82,7 @@
       </label>
     {/each}
   </fieldset>
-  <p class="note">動画の情報は、このアプリの事業者（AI のサービスなど）に送られます。</p>
+  <p class="note">読んだ内容（動画の情報・日記など）は、このアプリの事業者（AI のサービスなど）に送られます。</p>
 
   {#if error}
     <p role="alert" class="error">{error}</p>
