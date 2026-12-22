@@ -4,7 +4,7 @@
 // ログインの戻り先の許可（auth.ts の validateRedirectUri）を作る。サービスを足すのに id のデプロイは要らない。
 // クライアントの決まり（リダイレクト先など）は、下の CLIENTS にコードで書く。変えるときは PR でレビューする。
 //
-//   bun scripts/register-client.mjs soko [--remote] [--origin https://…] [--id-origin https://…]
+//   bun scripts/register-client.mjs <soko|party> [--remote] [--origin https://…] [--id-origin https://…]
 //
 // --remote      デプロイ済みの本番 DB に登録する（省略するとローカル DB）
 // --origin      サービスの origin（既定: CLIENTS の本番かローカルの値）
@@ -34,6 +34,15 @@ const CLIENTS = {
 		postLogoutRedirectPaths: ["/"],
 		// 退会（user.deleted）のイベントの送り先（adapter/event/sender.ts）
 		eventsPath: "/api/id/events",
+	},
+	party: {
+		name: "party",
+		origin: { remote: "https://party.nw-union.net", local: "http://127.0.0.1:8787" },
+		redirectPaths: ["/auth/callback"],
+		// ログアウトの画面を持たない
+		postLogoutRedirectPaths: [],
+		// メンバーのデータを持たないので、退会のイベントは送らない
+		eventsPath: null,
 	},
 };
 
@@ -128,7 +137,9 @@ const row = {
 	applicationType: "web",
 	grantTypes: ["authorization_code", "refresh_token"],
 	responseTypes: ["code"],
-	metadata: { events_uri: `${origin}${client.eventsPath}` },
+	metadata: client.eventsPath
+		? { events_uri: `${origin}${client.eventsPath}` }
+		: {},
 	createdAt: now,
 	updatedAt: now,
 };
