@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { isErr } from "@nw-union/nw-utils/lib/rslt";
-import { okAsync, unwrap, unwrapErr } from "../../../lib/rslt-test.ts";
+import {
+  okAsync,
+  unwrap,
+  unwrapErr,
+} from "@nw-union/nw-utils/lib/rslt/testing";
 import type { ProfileRepositoryPort } from "../port.ts";
 import type { Profile, ValidatedProfile } from "../type.ts";
 import {

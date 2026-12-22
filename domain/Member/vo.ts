@@ -1,6 +1,6 @@
 import { match } from "@nw-union/nw-utils/lib/match";
 import { type InferVo, newVo, v } from "@nw-union/nw-utils/lib/vo";
-import { check, mustVo, safeInteger, toNumber, trim } from "../shared/vo.ts";
+import { mustVo, toNumber, trim } from "../shared/vo.ts";
 import { AVATAR_PREFIX, isAvatarKey, isHexColor, NAME_MAX } from "./rule.ts";
 
 // ----------------------------------------------------------------------------
@@ -77,7 +77,7 @@ export const createTokenHash = async (
 // クエリ文字列のまま受け取るので, 数値に変換してから確かめる
 export const newInviteId = newVo(
   "InviteId",
-  v.chain(toNumber, v.number, safeInteger),
+  v.chain(toNumber, v.number, v.safeInteger),
 );
 export type InviteId = InferVo<typeof newInviteId>;
 
@@ -94,7 +94,7 @@ export const newUserName = newVo(
     trim,
     v.minLength(1),
     // 文字数はコードポイントで数える (絵文字 1 つで 1 文字). v.maxLength は UTF-16 の長さで数えるので使わない
-    check((s: string) => [...s].length <= NAME_MAX),
+    v.check((s: string) => [...s].length <= NAME_MAX),
   ),
 );
 export type UserName = InferVo<typeof newUserName>;
@@ -104,7 +104,7 @@ export type UserName = InferVo<typeof newUserName>;
  */
 export const newHexColor = newVo(
   "HexColor",
-  v.chain(v.string, check<string>(isHexColor)),
+  v.chain(v.string, v.check<string>(isHexColor)),
 );
 export type HexColor = InferVo<typeof newHexColor>;
 
@@ -113,7 +113,7 @@ export type HexColor = InferVo<typeof newHexColor>;
  */
 export const newAvatarKey = newVo(
   "AvatarKey",
-  v.chain(v.string, check(isAvatarKey)),
+  v.chain(v.string, v.check(isAvatarKey)),
 );
 export type AvatarKey = InferVo<typeof newAvatarKey>;
 

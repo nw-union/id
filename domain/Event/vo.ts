@@ -1,6 +1,6 @@
+import { bytesToBase64url } from "@nw-union/nw-utils/lib/url";
 import { type InferVo, newVo, v } from "@nw-union/nw-utils/lib/vo";
-import { bytesToBase64url } from "../../lib/base64url.ts";
-import { check, mustVo } from "../shared/vo.ts";
+import { mustVo } from "../shared/vo.ts";
 
 /**
  * EventType イベントの種類. いまは退会だけ
@@ -12,7 +12,7 @@ export const newEventType = newVo(
   "EventType",
   v.chain(
     v.string,
-    check((s: string) => (EVENT_TYPES as readonly string[]).includes(s)),
+    v.check((s: string) => (EVENT_TYPES as readonly string[]).includes(s)),
   ),
 );
 export type EventType = InferVo<typeof newEventType>;
@@ -59,6 +59,6 @@ export const isEventEndpoint = (s: string): boolean => {
 };
 export const newEventEndpoint = newVo(
   "EventEndpoint",
-  v.chain(v.string, v.maxLength(2048), check(isEventEndpoint)),
+  v.chain(v.string, v.maxLength(2048), v.check(isEventEndpoint)),
 );
 export type EventEndpoint = InferVo<typeof newEventEndpoint>;

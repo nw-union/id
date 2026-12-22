@@ -4,7 +4,7 @@ import {
   okAsync,
   unwrap,
   unwrapErr,
-} from "../../../lib/rslt-test.ts";
+} from "@nw-union/nw-utils/lib/rslt/testing";
 import { newDatabaseError, newExternalError } from "../../shared/error.ts";
 import type { ClockPort, RandomPort } from "../../shared/port.ts";
 import { mustVo, newUserId } from "../../shared/vo.ts";

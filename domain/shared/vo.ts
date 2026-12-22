@@ -5,14 +5,8 @@
 // domain/ は auth.ts から import されるので、その先もすべて拡張子付きにする必要がある
 
 import { match } from "@nw-union/nw-utils/lib/match";
-import { err, ok, type Result } from "@nw-union/nw-utils/lib/rslt";
-import {
-  type InferVo,
-  type Issue,
-  newVo,
-  type Parser,
-  v,
-} from "@nw-union/nw-utils/lib/vo";
+import { ok, type Result } from "@nw-union/nw-utils/lib/rslt";
+import { type InferVo, newVo, type Parser, v } from "@nw-union/nw-utils/lib/vo";
 import type { ValidationError } from "./error.ts";
 
 // VO を作る関数は lib/vo の newVo を使う (失敗は lib/err の ValidationError).
@@ -25,38 +19,18 @@ export const mustVo = <T>(r: Result<T, ValidationError>): T =>
   match(r)
     .ok((value) => value)
     .err((e) => {
-      throw e;
+      // details には入力値が入る (招待トークンなどのことがある) ので, message だけにする
+      throw new Error(e.message);
     })
     .exhaustive();
 
 // ----------------------------------------------------------------------------
 // lib/vo にないパーサー
 // ----------------------------------------------------------------------------
-const fail = (message: string) => err<Issue>({ message });
-
-// エラーメッセージ用に値を文字列にする (文字列は引用符で囲む. valibot と同じ)
-const show = (input: unknown) =>
-  typeof input === "string" ? JSON.stringify(input) : String(input);
-
-/**
- * 関数で判定する (valibot の v.check と同じ)
- */
-export const check =
-  <T>(cond: (input: T) => boolean): Parser<T, T> =>
-  (input) =>
-    cond(input) ? ok(input) : fail(`Invalid input: Received ${show(input)}`);
-
 /**
  * 前後の空白を除く (valibot の v.trim と同じ)
  */
 export const trim: Parser<string, string> = (input) => ok(input.trim());
-
-/**
- * 安全な整数 (valibot の v.safeInteger と同じ)
- */
-export const safeInteger: Parser<number, number> = check<number>(
-  Number.isSafeInteger,
-);
 
 /**
  * 何でも Number() で数値にする (valibot の v.transform(Number) と同じ). 後ろに v.number を置いて NaN を弾く

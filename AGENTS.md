@@ -16,7 +16,7 @@
 | `domain/shared/` | コンテキストをまたいで使うドメインの概念。`error.ts`（`AppError`。判別共用体で、エラーは例外ではなく `Result` で返す）・`vo.ts`・`port.ts`（`ClockPort`・`RandomPort`） |
 | `adapter/` | Port の実装（`drizzle/`・`r2/`・`event/`（イベントの署名と送信）・`system.ts`）。SQL はここにだけ書く |
 | `server/` | Web 層とドメインをつなぐもの。直下に `container.ts`（Composition Root）。`process/`（コンテキストをつなぐ流れ: `policy.ts`（ポリシー））・`http/`（HTTP の都合: `error.ts`（AppError → HTTP）・`auth-error.ts`（AppError → better-auth の APIError）・`invite-cookie.ts`・`avatar-file.ts`）・`oauth/`（スコープ・リダイレクト先の許可リスト）・`log/`（ロガー） |
-| `lib/` | どの層からも（ブラウザからも）使う、アプリに依存しない汎用の関数（`base64url.ts`・`url.ts`。テストで Result を扱う `rslt-test.ts`）。フレームワークやアプリの層を import しない（Biome で禁止している） |
+| `lib/` | どの層からも（ブラウザからも）使う、アプリに依存しない汎用の関数。いまは空（nw-utils にあるものはそちらを使う）。フレームワークやアプリの層を import しない（Biome で禁止している） |
 | `src/lib/` | ブラウザと UI のコードだけ。`components/`（Svelte のコンポーネント）・`client/`（ブラウザで動く処理: `auth-client.ts`・`oauth-query.ts` など） |
 
 ### コンテキストの中身
@@ -67,8 +67,8 @@ usecase → workflow/* → api・converter・type・vo・port → shared → lib
   - 相対 import に必ず `.ts` を付ける（拡張子なしは解決できない。Biome で強制している）
   - `@schema` などの Vite のエイリアスを使わない。`db/schema.ts` は相対パスで読む（Biome で禁止している）
   - 型だけの import は `import type` にし、enum など型を消すだけで動かない構文を使わない（`verbatimModuleSyntax`・`erasableSyntaxOnly`）
-- 入力の検証（VO のスキーマ）は `@nw-union/nw-utils/lib/vo` のパーサー（`v.chain(v.string, ...)`）で書き、lib/vo の `newVo("型名", schema)` で VO を作る関数にする（失敗は lib/err の `ValidationError`。フィールド名を変えるときは `rslt.mapErr(withName("name"))`。任意項目は `v.emptyAsNull`）。VO の型は `InferVo<typeof newXxx>` で取り出す。lib/vo にないもの（`check`・`trim`・`safeInteger`・`toNumber`）と、内部で作った値を VO にする `mustVo` は `domain/shared/vo.ts` にある（`lib/valibot` の `newType` はルートのエラーを返すので使わない）。文字数の上限は、ユーザーが入力するものはコードポイントで数える（`v.maxLength` は UTF-16 の長さで数える）
-- ブラウザからも使う関数は、アプリに依存しないものなら `lib/` に置く。アプリの決まりごと（名前の上限など）でブラウザからも使うものは、いまは `domain/Member/rule.ts` に置いている（lib/vo・VO・`shared/error.ts` を import しない。Biome で禁止している）。VO を import すると、スキーマや Result（`@nw-union/nw-utils/lib/rslt`）などがクライアントのバンドルに入る
+- 入力の検証（VO のスキーマ）は `@nw-union/nw-utils/lib/vo` のパーサー（`v.chain(v.string, ...)`）で書き、lib/vo の `newVo("型名", schema)` で VO を作る関数にする（失敗は lib/err の `ValidationError`。フィールド名を変えるときは `rslt.mapErr(withName("name"))`。任意項目は `v.emptyAsNull`）。VO の型は `InferVo<typeof newXxx>` で取り出す。決まった形にないものは `v.check(関数)` で判定する。lib/vo にないもの（`trim`・`toNumber`）と、内部で作った値を VO にする `mustVo` は `domain/shared/vo.ts` にある（`lib/valibot` の `newType` はルートのエラーを返すので使わない）。文字数の上限は、ユーザーが入力するものはコードポイントで数える（`v.maxLength` は UTF-16 の長さで数える）
+- ブラウザからも使う関数は、アプリに依存しないものなら `lib/` に置く（http(s) の URL かの判定 `isHttpUrl` と base64url の変換は `@nw-union/nw-utils/lib/url` を使う）。アプリの決まりごと（名前の上限など）でブラウザからも使うものは、いまは `domain/Member/rule.ts` に置いている（lib/vo・VO・`shared/error.ts` を import しない。Biome で禁止している）。VO を import すると、スキーマや Result（`@nw-union/nw-utils/lib/rslt`）などがクライアントのバンドルに入る
 - 確認と書き込みを 1 文で行う必要がある操作（招待の発行と消費、など）は、Port の 1 メソッドにして、その契約をコメントに書く
 - drizzle の `db.batch` は `db.run(sql)` を受け付けない。複数の文は 1 つずつ実行する
 - Void は使うバインディング（D1・R2 など）を `routes/`・`pages/`・`src/` などの import から決める。`server/`・`adapter/` だけで使うものは見つからないので、`void.config.ts` の `inference.bindings` に書く（R2 は `storage: true` にしている）
@@ -84,6 +84,6 @@ usecase → workflow/* → api・converter・type・vo・port → shared → lib
 
 ### テスト
 
-- ワークフロー（`workflow/<名前>.ts`）・`converter.ts`・`vo.ts` には、実装と同じ場所に `*.test.ts` を書く（`bun test`）。ワークフローのテストには、Step（純粋な関数）のテストと、fake の Port を使った操作のテストの両方を置く。`usecase.ts` には、`…Usecase` の操作がそろっていることを確かめるテストを書く。Result の取り出しと fake の戻り値には `lib/rslt-test.ts` の `unwrap`・`unwrapErr`・`okAsync`・`errAsync` を使う
+- ワークフロー（`workflow/<名前>.ts`）・`converter.ts`・`vo.ts` には、実装と同じ場所に `*.test.ts` を書く（`bun test`）。ワークフローのテストには、Step（純粋な関数）のテストと、fake の Port を使った操作のテストの両方を置く。`usecase.ts` には、`…Usecase` の操作がそろっていることを確かめるテストを書く。Result の取り出しと fake の戻り値には `@nw-union/nw-utils/lib/rslt/testing` の `unwrap`・`unwrapErr`・`okAsync`・`errAsync` を使う
 - fake の Port では SQL・エイリアス・CLI からの読み込みの問題は見つからない。adapter や `auth.ts` から辿られるファイルを変えたら、`bun run build` と `bunx void db generate` も通ることを確かめる
 - `bun run check` で、フォーマット・lint・型チェック・テストをまとめて確かめる
