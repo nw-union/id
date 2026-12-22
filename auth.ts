@@ -14,11 +14,14 @@ import {
   accountResource,
   DCR_SCOPES,
   FIRST_PARTY_SCOPES,
-  MCP_SCOPES,
+  MCP_RESOURCES,
   OAUTH_SCOPES,
   OFFLINE_ACCESS,
   oauthIssuer,
   SOKO_MCP_RESOURCE,
+  SOKO_MCP_SCOPES,
+  WORKFLOWZ_MCP_RESOURCE,
+  WORKFLOWZ_MCP_SCOPES,
 } from "./server/oauth/scope.ts";
 import { onUserDeleted } from "./server/process/policy.ts";
 
@@ -268,7 +271,8 @@ export default defineAuth(({ defaults }) => {
         // トークンの宛先（aud）。クライアントは、登録のときに結び付けたリソースにしか要求できない（enforcePerClientResources の既定）
         //   - id の /api/account: 自社のサービスが、ログインと一緒に要求する（4.6）。ID トークン・リフレッシュトークンも出せるように、
         //     OIDC のスコープも許す（要求したスコープとの共通部分が、そのトークンのスコープになる）
-        //   - soko の /api/mcp: 外部のアプリのトークンの宛先。使えるスコープは MCP のものだけ
+        //   - soko・WorkFlowz の /api/mcp: 外部のアプリのトークンの宛先。使えるスコープは、そのサービスの MCP のものだけ
+        //     （1 つのクライアントが両方を許されていても、soko 宛てのトークンに workflowz:* は入らない）
         resources: [
           {
             identifier: accountResource(origin),
@@ -278,12 +282,17 @@ export default defineAuth(({ defaults }) => {
           {
             identifier: SOKO_MCP_RESOURCE,
             name: "Soko MCP",
-            allowedScopes: [...MCP_SCOPES, OFFLINE_ACCESS],
+            allowedScopes: [...SOKO_MCP_SCOPES, OFFLINE_ACCESS],
+          },
+          {
+            identifier: WORKFLOWZ_MCP_RESOURCE,
+            name: "WorkFlowz MCP",
+            allowedScopes: [...WORKFLOWZ_MCP_SCOPES, OFFLINE_ACCESS],
           },
         ],
         resourceSeedMode: "overwrite",
-        clientRegistrationDefaultResources: [SOKO_MCP_RESOURCE],
-        clientRegistrationAllowedResources: [SOKO_MCP_RESOURCE],
+        clientRegistrationDefaultResources: MCP_RESOURCES,
+        clientRegistrationAllowedResources: MCP_RESOURCES,
         // 外部のアプリ（MCP のクライアント）は自分で登録する（DCR）。登録できるスコープは MCP のものだけ（OIDC のログインには使わせない）。
         // 自社のサービス（soko など）は、scripts/register-client.mjs で DB に登録する
         allowDynamicClientRegistration: true,

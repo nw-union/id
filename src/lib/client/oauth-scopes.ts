@@ -5,15 +5,35 @@ export const SCOPE_LABELS: Record<string, string> = {
   "soko:write": "自分の視聴記録を付ける・外す",
   "soko:admin":
     "同期するプレイリストの追加と、新着の取り込みの実行（全員のホームと通知に影響します）",
+  "workflowz:read": "WorkFlowz の日記・ノード・タグを読む",
+  "workflowz:write":
+    "WorkFlowz の日記に書き足す・ノードを作る・書き換える・完了にする・コメントする（消す・動かすはできません）",
   offline_access: "ログインし直さずに使い続ける（最長 30 日）",
 };
 
+/** MCP のサービス。read のスコープがあれば、そのサービスを使う許可を求めている */
+export const MCP_SERVICES: { name: string; read: string }[] = [
+  { name: "soko", read: "soko:read" },
+  { name: "WorkFlowz", read: "workflowz:read" },
+];
+
 /** 同意画面で必ず許可するスコープ（外せない） */
-export const REQUIRED_SCOPES = new Set(["soko:read", "offline_access"]);
+export const REQUIRED_SCOPES = new Set([
+  ...MCP_SERVICES.map((s) => s.read),
+  "offline_access",
+]);
 
 /** 要求されていても、既定でチェックを外すスコープ（書き込み） */
-export const WRITE_SCOPES = new Set(["soko:write", "soko:admin"]);
+export const WRITE_SCOPES = new Set([
+  "soko:write",
+  "soko:admin",
+  "workflowz:write",
+]);
 
 /** 画面に出すスコープ（知らないものは出さない） */
 export const knownScopes = (scopes: string[]) =>
   scopes.filter((s) => s in SCOPE_LABELS);
+
+/** 要求されたスコープから、許可を求めているサービスの名前（どれの read も無ければ空） */
+export const requestedServices = (scopes: string[]) =>
+  MCP_SERVICES.filter((s) => scopes.includes(s.read)).map((s) => s.name);
