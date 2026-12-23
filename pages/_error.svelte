@@ -7,15 +7,17 @@
   const router = useRouter();
 </script>
 
-<h1>ERROR</h1>
+<div class="glass card">
+<h1>表示できません</h1>
 <p>
   {error.status >= 500
-    ? "表示できませんでした。時間をおいて、もう一度お試しください。"
+    ? "うまく読み込めませんでした。時間をおいて、もう一度お試しください。"
     : (error.message || "このページは開けません。")}
 </p>
 <div class="actions">
-  <button type="button" class="btn primary" onclick={() => router.refresh()}>▶ もう一度読み込む</button>
+  <button type="button" class="btn primary" onclick={() => router.refresh()}>もう一度読み込む</button>
   <a class="btn" href="/">トップへ戻る</a>
+</div>
 </div>
 
 <style>

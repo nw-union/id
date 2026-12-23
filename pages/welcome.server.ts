@@ -26,7 +26,7 @@ export const loader = defineHandler(async (c) => {
       }),
     );
     // パスキーを作り終えた人は、ここには用がない（招待リンクを開き直したときなど）
-    if (status === "done") return c.redirect("/#account");
+    if (status === "done") return c.redirect("/");
     if (status === "ready")
       return {
         mode: "passkey" as const,

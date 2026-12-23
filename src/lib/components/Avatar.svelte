@@ -1,5 +1,7 @@
 <script lang="ts">
-// 四角いアイコン（トップのドット絵に合わせる）。枠の色がユーザーのイメージカラー。
+import { onMount } from "svelte";
+
+// 丸いアイコン。枠の色がユーザーのイメージカラー。
 // image（URL）があればその画像、なければ（読み込みに失敗したときも）名前の頭文字を入れる
 let {
 	name,
@@ -19,11 +21,18 @@ const initial = $derived([...name.trim()][0]?.toUpperCase() ?? "?");
 // 画像が読み込めなかった URL。別の URL に変わったら、また試す
 let failed = $state<string | null>(null);
 const src = $derived(image && image !== failed ? image : null);
+
+// サーバーが描いた画像は、画面の JavaScript が動く前に読み込みに失敗していることがある（そのときの onerror は CSP で止まり、届かない）。
+// 動き始めたときに、すでに失敗していないかを確かめる
+let img = $state<HTMLImageElement>();
+onMount(() => {
+	if (img?.complete && img.naturalWidth === 0) failed = src;
+});
 </script>
 
 <span class="avatar" style="--ring: {color}; --size: {size}rem" aria-hidden="true">
   {#if src}
-    <img {src} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror={() => (failed = src)} />
+    <img bind:this={img} {src} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror={() => (failed = src)} />
   {:else}
     {initial}
   {/if}
@@ -37,12 +46,14 @@ const src = $derived(image && image !== failed ? image : null);
     box-sizing: border-box;
     width: var(--size);
     height: var(--size);
-    border: calc(var(--size) * 0.07) solid var(--ring);
-    background: #000;
-    color: #d8d2c8;
-    /* 頭文字はドット絵のフォント。かなや漢字は Press Start 2P にないので DotGothic16 で出す */
-    font: calc(var(--size) * 0.4) / 1 "Press Start 2P", "DotGothic16", ui-monospace, monospace;
-    box-shadow: calc(var(--size) * 0.06) calc(var(--size) * 0.06) 0 #000;
+    padding: calc(var(--size) * 0.04);
+    border: calc(var(--size) * 0.045) solid var(--ring);
+    border-radius: 50%;
+    background: var(--fill);
+    color: var(--ink);
+    font-size: calc(var(--size) * 0.4);
+    font-weight: 600;
+    line-height: 1;
     overflow: hidden;
   }
 
@@ -51,5 +62,6 @@ const src = $derived(image && image !== failed ? image : null);
     height: 100%;
     object-fit: cover;
     display: block;
+    border-radius: 50%;
   }
 </style>

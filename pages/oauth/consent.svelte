@@ -53,7 +53,8 @@
   }
 </script>
 
-<h1>CONNECT APP</h1>
+<div class="glass card">
+<h1>アプリの接続</h1>
 
 {#if !known}
   <p role="alert" class="error">このアプリは登録されていません。アプリからもう一度接続し直してください。</p>
@@ -91,7 +92,7 @@
   {#if fresh}
     <div class="actions">
       <button type="button" class="btn primary" onclick={() => decide(true)} disabled={pending !== null || !canAccept} aria-busy={pending === "accept"}>
-        {pending === "accept" ? "許可しています…" : "▶ 許可する"}
+        {pending === "accept" ? "許可しています…" : "許可する"}
       </button>
       <button type="button" class="btn" onclick={() => decide(false)} disabled={pending !== null} aria-busy={pending === "deny"}>
         {pending === "deny" ? "断っています…" : "許可しない"}
@@ -101,7 +102,7 @@
     <p class="note">許可する前に、パスキーで本人確認をしてください。</p>
     <div class="actions">
       <button type="button" class="btn primary" onclick={reauthenticate} disabled={pending !== null} aria-busy={pending === "reauth"}>
-        {pending === "reauth" ? "確認しています…" : "▶ パスキーで本人確認"}
+        {pending === "reauth" ? "確認しています…" : "パスキーで本人確認"}
       </button>
       <button type="button" class="btn" onclick={() => decide(false)} disabled={pending !== null}>
         許可しない
@@ -109,90 +110,55 @@
     </div>
   {/if}
 {/if}
+</div>
 
 <style>
-  /* 色とフォントは 共通レイアウト（pages/layout.svelte）の変数（--ink・--bg・--accent・--pixel）を使う */
-  .lead {
-    overflow-wrap: anywhere;
-  }
-
-  .lead strong {
-    color: var(--accent);
-    font-weight: normal;
-  }
-
   .meta {
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 2px 12px;
-    margin: 0 0 14px;
-    padding: 8px 10px;
-    font-size: 12px;
-    line-height: 1.6;
-    border: 2px dashed rgb(216 210 200 / 0.45);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 14px;
+    margin: 0 0 16px;
+    font-size: 13px;
   }
 
   .meta dt {
-    opacity: 0.8;
+    color: var(--muted);
   }
 
   .meta dd {
     margin: 0;
-    overflow-wrap: anywhere;
   }
 
   fieldset {
-    display: grid;
-    gap: 2px;
-    margin: 0 0 14px;
-    padding: 6px 12px 8px;
-    border: 2px solid var(--ink);
+    min-width: 0;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
   }
 
   legend {
-    padding: 0 6px;
-    font: 10px/1.4 var(--pixel);
-    color: var(--accent);
+    padding: 0;
+    font-weight: 600;
   }
 
   .scope {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-height: 44px;
-    font: inherit;
+    padding: 8px 0;
+    font-size: 14px;
+    line-height: 1.5;
+    border-bottom: 1px solid var(--line);
     cursor: pointer;
   }
 
-  /* ドット絵ふうの四角いチェックボックス */
   .scope input {
-    appearance: none;
     flex: none;
-    display: grid;
-    place-content: center;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     margin: 0;
-    background: #000;
-    border: 2px solid var(--ink);
-    cursor: pointer;
-  }
-
-  .scope input::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    background: var(--accent);
-    transform: scale(0);
-  }
-
-  .scope input:checked::before {
-    transform: scale(1);
-  }
-
-  .scope input:disabled {
-    opacity: 0.6;
-    cursor: default;
+    accent-color: var(--focus);
   }
 
   .actions {

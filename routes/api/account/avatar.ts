@@ -4,8 +4,8 @@ import { withAccountUser } from "../../../server/http/account-api.ts";
 import { respond } from "../../../server/http/error.ts";
 import { absoluteImage } from "../../../server/oauth/picture.ts";
 
-// アイコン画像を差し替える（multipart/form-data の "file"）。切り抜き・縮小は呼ぶ側（soko・id の ACCOUNT のポップアップ）がする。
-// 画像とその削除は、id のトップの ACCOUNT のポップアップからも（ログイン中のセッションで）使う
+// アイコン画像を差し替える（multipart/form-data の "file"）。切り抜き・縮小は呼ぶ側（soko・id の トップのアカウントの画面）がする。
+// 画像とその削除は、id のトップのアカウントの画面からも（ログイン中のセッションで）使う
 export const PUT = defineHandler((c) =>
   withAccountUser(
     c,

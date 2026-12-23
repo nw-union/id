@@ -226,7 +226,7 @@ describe("パスキーを作らずに 10 分過ぎた人", () => {
     );
     await makeStale();
     const html = await (await get("/welcome", cookie)).text();
-    assert.match(html, /LINK EXPIRED/);
+    assert.match(html, /リンクの期限が切れました/);
     assert.match(html, /ログアウト/);
   });
 
@@ -241,7 +241,7 @@ describe("パスキーを作らずに 10 分過ぎた人", () => {
     await sql("UPDATE invites SET used_at = datetime('now')").run();
     assert.match(
       await (await get(`/welcome?invite=${invite}`, cookie)).text(),
-      /LINK EXPIRED/,
+      /リンクの期限が切れました/,
     );
   });
 

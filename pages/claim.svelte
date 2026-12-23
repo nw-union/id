@@ -31,12 +31,20 @@
   }
 </script>
 
-<h1>WELCOME BACK</h1>
+<div class="glass card">
+<h1>おかえりなさい</h1>
 <p>soko のアカウントは、NWU ID（id.nw-union.net）に移りました。今までのパスキーはここでは使えないので、この端末で新しいパスキーを作ってください。名前・アイコン・視聴記録はそのまま引き継ぎます。</p>
 {#if error}
   <p role="alert" class="error">{error}</p>
 {/if}
-<button type="button" class="btn primary" onclick={claim} disabled={pending} aria-busy={pending}>
-  {pending ? "かくにんしています…" : "▶ 引き継ぐ"}
+<button type="button" class="btn primary wide" onclick={claim} disabled={pending} aria-busy={pending}>
+  {pending ? "確認しています…" : "引き継ぐ"}
 </button>
 <p class="note">このリンクは 1 回だけ使えます。ほかの人には渡さないでください。</p>
+</div>
+
+<style>
+  .note {
+    margin-top: 12px;
+  }
+</style>

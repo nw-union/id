@@ -4,7 +4,7 @@ import { inviteUrl } from "../../../../domain/Member/rule.ts";
 import { withAccountUser } from "../../../../server/http/account-api.ts";
 import { respond } from "../../../../server/http/error.ts";
 
-// 招待は、id のトップの ACCOUNT のポップアップからも（ログイン中のセッションで）使う
+// 招待は、id のトップのアカウントの画面からも（ログイン中のセッションで）使う
 
 // 自分が発行した招待の一覧と、あと何回発行できるか
 export const GET = defineHandler((c) =>

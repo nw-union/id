@@ -28,15 +28,7 @@ export default defineConfig({
         name: "viewport",
         content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
-      { name: "theme-color", content: "#1a1a1e" },
-    ],
-    link: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap",
-      },
+      // theme-color は書かない。Void は同じ name の meta を 1 つにまとめるので、ライト用とダーク用を分けて出せない
     ],
   },
 });
