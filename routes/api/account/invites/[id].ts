@@ -4,7 +4,7 @@ import { withAccountUser } from "../../../../server/http/account-api.ts";
 import { respond } from "../../../../server/http/error.ts";
 
 // 未使用の招待を取り消す（枠が戻る）
-// id のトップの ACCOUNT のポップアップからも（ログイン中のセッションで）使う
+// id のトップのアカウントの画面からも（ログイン中のセッションで）使う
 export const DELETE = defineHandler((c) =>
   withAccountUser(
     c,

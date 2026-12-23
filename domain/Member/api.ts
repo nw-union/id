@@ -97,7 +97,7 @@ export type RedeemAccountClaimEvt = { userId: string };
 /**
  * UpdateProfile 名前・イメージカラーを変える
  *
- * プロフィールを変える唯一の入口 (アカウントの API. soko の画面と id の ACCOUNT のポップアップ・/welcome から).
+ * プロフィールを変える唯一の入口 (アカウントの API. soko の画面と id の トップのアカウントの画面・/welcome から).
  * better-auth の update-user は閉じている (auth.ts). 送られてこなかった項目は変えない. color の null はイメージカラーを外す.
  * 入力が正しくなければ ValidationError, ユーザーがいなければ NotFoundError
  */

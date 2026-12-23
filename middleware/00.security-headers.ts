@@ -9,14 +9,10 @@ export default defineMiddleware(
       ? {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
-          // Svelte が style 属性（--ring など）を使う。トップのドット絵のフォント（void.config.ts の head）は Google Fonts から読む
-          styleSrc: [
-            "'self'",
-            "'unsafe-inline'",
-            "https://fonts.googleapis.com",
-          ],
+          // Svelte が style 属性（--ring など）を使う
+          styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", "data:"],
-          fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
+          fontSrc: ["'self'", "data:"],
           frameSrc: ["'none'"],
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],

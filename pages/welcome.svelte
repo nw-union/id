@@ -86,8 +86,8 @@
         window.location.href = returnTo;
         return;
       }
-      // トップのアカウントのポップアップへ（ログインした人の情報で描き直すため、読み込み直す）
-      window.location.replace("/#account");
+      // トップのアカウントの画面へ（ログインした人の情報で描き直すため、読み込み直す）
+      window.location.replace("/");
     } finally {
       pending = false;
     }
@@ -110,34 +110,36 @@
   }
 </script>
 
+<div class="glass card">
 {#if mode === "expired"}
-  <h1>LINK EXPIRED</h1>
+  <h1>リンクの期限が切れました</h1>
   <p>時間が経ったため、この画面ではパスキーを作れなくなりました。新しいリンクをもらって、開き直してください。</p>
   <p>招待で登録した人は、招待してくれたメンバーに新しい招待リンクをもらってください。soko から引き継いだ人は、引き継ぎリンクを送ってくれた人に新しい引き継ぎリンクをもらってください（招待リンクで登録すると別のアカウントになり、記録を引き継げません）。</p>
   {#if error}
     <p role="alert" class="error">{error}</p>
   {/if}
-  <button type="button" class="btn" onclick={signOut} disabled={pending} aria-busy={pending}>ログアウト</button>
+  <button type="button" class="btn wide" onclick={signOut} disabled={pending} aria-busy={pending}>ログアウト</button>
 {:else if mode === "invalid"}
-  <h1>INVALID INVITE</h1>
+  <h1>招待リンクが使えません</h1>
   <p>招待リンクが正しくないか、期限切れか、すでに使われています。招待してくれたメンバーに、新しい招待リンクをもらってください。</p>
-  <a class="btn" href="/">トップへ</a>
+  <a class="btn wide" href="/">トップへ</a>
 {:else}
-  <h1>WELCOME</h1>
+  <h1>ようこそ</h1>
   <p>NWU で呼ばれたい名前を決めて、この端末でパスキーを作ります。</p>
 
   <form onsubmit={submit}>
-    <label for="name">なまえ</label>
+    <label for="name">名前</label>
     <input id="name" bind:value={name} maxlength={NAME_MAX} required autocomplete="nickname" />
     {#if error}
       <p role="alert" class="error">{error}</p>
     {/if}
     <button type="submit" class="btn primary" disabled={pending || !name.trim()} aria-busy={pending}>
-      {pending ? "せっていしています…" : "▶ パスキーを作って始める"}
+      {pending ? "設定しています…" : "パスキーを作って始める"}
     </button>
     <p class="note">次からは、パスキー（指紋・顔認証など）でログインします。</p>
   </form>
 {/if}
+</div>
 
 <style>
   form {

@@ -36,7 +36,7 @@ const finish = (ok: boolean) => {
 <!-- biome-ignore lint/a11y/useKeyWithClickEvents: キーボードでは dialog 標準の Esc で閉じられる -->
 <dialog
   bind:this={dialog}
-  class="confirm"
+  class="glass confirm"
   aria-labelledby="confirm-title"
   aria-describedby="confirm-message"
   onclose={() => finish(false)}
@@ -46,75 +46,31 @@ const finish = (ok: boolean) => {
   <p id="confirm-message">{message}</p>
   <!-- キャンセルを左（先）、実行を右に置く。誤って Return で実行しないよう、最初の選択はキャンセル -->
   <div class="actions">
-    <button type="button" class="cancel" autofocus onclick={() => finish(false)}>{cancelLabel}</button>
-    <button type="button" class="destructive" onclick={() => finish(true)}>{confirmLabel}</button>
+    <button type="button" class="btn" autofocus onclick={() => finish(false)}>{cancelLabel}</button>
+    <button type="button" class="btn danger" onclick={() => finish(true)}>{confirmLabel}</button>
   </div>
 </dialog>
 
 <style>
-  /* トップ（pages/index.svelte）の ACCOUNT のポップアップの上に出す。見た目はトップのドット絵に合わせる */
+  /* 後ろの文字と重なっても読めるよう、ガラスを濃くする */
   .confirm {
-    box-sizing: border-box;
-    width: min(100vw - 2.5rem, 20rem);
-    padding: 18px 18px 16px;
-    border: 3px solid #d8d2c8;
-    background: #1a1a1e;
-    color: #d8d2c8;
-    box-shadow: 5px 5px 0 #000;
-    font: 13px/1.8 "DotGothic16", ui-monospace, monospace;
+    position: fixed;
+    width: min(100vw - 2.5rem, 22rem);
+    background: color-mix(in srgb, var(--solid) 86%, transparent);
     text-align: center;
   }
 
   .confirm::backdrop {
-    background: rgb(0 0 0 / 0.55);
-  }
-
-  h2 {
-    margin: 0 0 8px;
-    font-size: 15px;
-    line-height: 1.5;
+    background: rgb(0 0 0 / 0.35);
   }
 
   p {
-    margin: 0 0 16px;
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
-  }
-
-  button {
-    min-height: 40px;
-    padding: 0 12px;
-    border: 2px solid #d8d2c8;
-    background: #1a1a1e;
-    color: #d8d2c8;
-    box-shadow: 2px 2px 0 #000;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  button:hover {
-    background: #d8d2c8;
-    color: #1a1a1e;
-  }
-
-  button:active {
-    transform: translate(2px, 2px);
-    box-shadow: none;
-  }
-
-  /* 削除など、取り消せない操作は赤 */
-  .destructive {
-    color: #ff9a9a;
-    border-color: #ff9a9a;
-  }
-
-  .destructive:hover {
-    background: #ff9a9a;
-    color: #1a1a1e;
   }
 </style>

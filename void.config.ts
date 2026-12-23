@@ -28,14 +28,15 @@ export default defineConfig({
         name: "viewport",
         content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
-      { name: "theme-color", content: "#1a1a1e" },
-    ],
-    link: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" },
       {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap",
+        name: "theme-color",
+        content: "#f4f3f0",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        name: "theme-color",
+        content: "#0d0e11",
+        media: "(prefers-color-scheme: dark)",
       },
     ],
   },

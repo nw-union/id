@@ -1,6 +1,6 @@
 // アカウントの API（/api/account/*。docs/design/split-from-soko.md の 4.6）の共通の処理。
 // 自社のサービス（soko など）のサーバーが Bearer のアクセストークンで呼ぶ。
-// 一部（プロフィール・アイコン・招待）は id 自身の画面（トップの ACCOUNT のポップアップ）からも、ログイン中のセッション（Cookie）で呼ぶ
+// 一部（プロフィール・アイコン・招待）は id 自身の画面（トップのアカウントの画面）からも、ログイン中のセッション（Cookie）で呼ぶ
 
 import type { Context } from "hono";
 import { getUser } from "void/auth";

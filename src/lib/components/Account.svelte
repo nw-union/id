@@ -1,7 +1,7 @@
 <script lang="ts">
 import { useShared } from "@void/svelte";
 
-// トップ（pages/index.svelte）の ACCOUNT のポップアップの中身。プロフィール（名前・アイコン・イメージカラー）の変更、
+// トップ（pages/index.svelte）に、ログイン中に出すアカウントの画面。プロフィール（名前・アイコン・イメージカラー）の変更、
 // 招待リンクの発行、パスキーの追加・削除、接続中のアプリ（外部のアプリへの許可）の取り消し、退会を置く
 
 import { onMount } from "svelte";
@@ -51,12 +51,11 @@ async function signOut() {
 // ---- プロフィール（名前・イメージカラー・アイコン画像） ----
 // アカウントの API（/api/account/profile・/api/account/avatar）をログイン中のセッションで呼ぶ.
 // better-auth を通さずに変えるので、セッションの Cookie（auth.ts の cookieCache）に古い値が残る。
-// DB から読み直して Cookie を作り直してから、ポップアップを開いたまま画面を読み込み直す
+// DB から読み直して Cookie を作り直してから、画面を読み込み直す
 async function reloadWithNewUser() {
 	await authClient
 		.getSession({ query: { disableCookieCache: true } })
 		.catch(() => {});
-	history.replaceState(null, "", "/#account");
 	window.location.reload();
 }
 
@@ -453,7 +452,7 @@ async function deleteAccount() {
 }
 
 // ---- 読み込み ----
-// パスキー・招待・接続中のアプリの一覧を、ポップアップを開いたときに読み込む（開くたびに作り直される）
+// パスキー・招待・接続中のアプリの一覧は、画面を出した後にブラウザで読み込む
 onMount(() => {
 	loadPasskeys();
 	loadInvites();
@@ -461,21 +460,22 @@ onMount(() => {
 });
 </script>
 
+<div class="layout">
 <!-- アイコン・名前・イメージカラー。「編集」で変えられる -->
 {#if !editing}
-  <section class="profile" aria-label="プロフィール">
-    <Avatar name={user.name} color={user.color} image={user.image} size={3.2} />
+  <section class="glass profile" aria-label="プロフィール">
+    <Avatar name={user.name} color={user.color} image={user.image} size={5} />
     <div class="who">
-      <p class="name">{user.name}</p>
+      <h1>{user.name}</h1>
       <p class="code"><span class="swatch" style:background={user.color} aria-hidden="true"></span>{user.color}</p>
     </div>
-    <button type="button" class="btn small edit" onclick={startEdit}>編集</button>
+    <button type="button" class="btn" onclick={startEdit}>プロフィールを編集</button>
   </section>
 {:else}
-  <section aria-labelledby="profile-title">
-    <h3 id="profile-title">PROFILE</h3>
+  <section class="glass editor" aria-labelledby="profile-title">
+    <h2 id="profile-title">プロフィールを編集</h2>
     <div class="avatar-edit">
-      <Avatar name={nameInput.trim() || user.name} color={colorValid ? colorInput : user.color} image={user.image} size={3.2} />
+      <Avatar name={nameInput.trim() || user.name} color={colorValid ? colorInput : user.color} image={user.image} size={5} />
       <div class="avatar-actions">
         <label class="btn small" class:disabled={avatarBusy}>
           {avatarBusy ? "送信しています…" : "画像を選ぶ"}
@@ -486,18 +486,14 @@ onMount(() => {
         {/if}
       </div>
     </div>
-    <p class="status">画像は選ぶとすぐに保存されます。</p>
+    <p class="note">画像は選ぶとすぐに保存されます。</p>
     {#if avatarError}
       <p role="alert" class="error">{avatarError}</p>
     {/if}
     <form class="profile-form" onsubmit={saveProfile}>
-      <label class="field">
-        <span>名前</span>
-        <input type="text" bind:value={nameInput} maxlength={NAME_MAX} autocomplete="nickname" required />
-      </label>
-      <label class="field" for="color-text">
-        <span>イメージカラー</span>
-      </label>
+      <label for="name-text">名前</label>
+      <input id="name-text" type="text" bind:value={nameInput} maxlength={NAME_MAX} autocomplete="nickname" required />
+      <label for="color-text">イメージカラー</label>
       <div class="color-row">
         <input type="color" value={colorValid ? colorInput : "#000000"} oninput={(e) => (colorInput = e.currentTarget.value)} aria-label="色を選ぶ" />
         <input
@@ -518,7 +514,7 @@ onMount(() => {
         <p role="alert" class="error">{profileError}</p>
       {/if}
       <div class="form-actions">
-        <button type="submit" class="btn" disabled={saving || !colorValid || !nameInput.trim()}>
+        <button type="submit" class="btn primary" disabled={saving || !colorValid || !nameInput.trim()}>
           {saving ? "保存しています…" : "保存"}
         </button>
         <button type="button" class="btn" disabled={saving} onclick={() => (editing = false)}>キャンセル</button>
@@ -527,10 +523,11 @@ onMount(() => {
   </section>
 {/if}
 
+<div class="lists">
 <!-- 招待リンクを作って渡す。開いた人は、名前とパスキーを決めるだけで登録できる -->
-<section aria-labelledby="invites-title">
-  <h3 id="invites-title">INVITES</h3>
-  <p class="status">招待リンクを渡すと、その人は名前とパスキーを決めるだけで参加できます（7 日間有効・1 回だけ使えます）。</p>
+<section class="glass" aria-labelledby="invites-title">
+  <h2 id="invites-title">招待</h2>
+  <p class="note">招待リンクを渡すと、その人は名前とパスキーを決めるだけで参加できます（7 日間有効・1 回だけ使えます）。</p>
   <button type="button" class="btn" onclick={issueInvite} disabled={issuing || !invitesLoaded || remaining <= 0}>
     {issuing ? "作っています…" : "招待リンクを作る"}
   </button>
@@ -572,10 +569,10 @@ onMount(() => {
 </section>
 
 <!-- パスキーは追加・削除できる -->
-<section aria-labelledby="passkeys-title">
-  <h3 id="passkeys-title">PASSKEYS</h3>
+<section class="glass" aria-labelledby="passkeys-title">
+  <h2 id="passkeys-title">パスキー</h2>
   {#if !passkeysLoaded}
-    <p class="status">読み込んでいます…</p>
+    <p class="note">読み込んでいます…</p>
   {:else}
     <ul class="items">
       {#each passkeys as passkey (passkey.id)}
@@ -596,12 +593,12 @@ onMount(() => {
 </section>
 
 <!-- 外部のアプリ（Claude などの MCP のクライアント）への許可. 一覧と解除だけ（接続はアプリから始める） -->
-<section aria-labelledby="apps-title">
-  <h3 id="apps-title">APPS</h3>
+<section class="glass" aria-labelledby="apps-title">
+  <h2 id="apps-title">接続中のアプリ</h2>
   {#if !appsLoaded}
-    <p class="status">読み込んでいます…</p>
+    <p class="note">読み込んでいます…</p>
   {:else if apps.length === 0}
-    <p class="status">接続中のアプリはありません。</p>
+    <p class="note">接続中のアプリはありません。</p>
   {:else}
     <ul class="items">
       {#each apps as app (app.clientId)}
@@ -618,9 +615,11 @@ onMount(() => {
   {/if}
 </section>
 
-<!-- 普段使う操作と分けるため、間隔を空けて一番下に置く -->
-<div class="account">
-  <button type="button" class="btn logout" onclick={signOut}>ログアウト</button>
+</div>
+
+<!-- 普段使う操作と分けて置く（狭い画面では一番下、広い画面ではプロフィールの下） -->
+<div class="leave">
+  <button type="button" class="btn" onclick={signOut}>ログアウト</button>
   <button type="button" class="delete-account" onclick={deleteAccount} disabled={deleting}>
     {deleting ? "削除しています…" : "アカウントを削除"}
   </button>
@@ -629,47 +628,83 @@ onMount(() => {
   {/if}
 </div>
 
+</div>
+
 <ConfirmDialog bind:this={confirmDialog} />
 
 <style>
-  /* 色とフォントは、トップ（pages/index.svelte）の変数（--ink・--bg・--accent・--pixel）を使う */
-  section {
-    margin: 0;
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    width: min(100%, 520px);
+    margin-inline: auto;
   }
 
-  /* 見出しのあるセクションの間は、間隔を広めに取る */
-  section + section {
-    padding-top: 28px;
+  .lists {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 
-  h3 {
-    margin: 0 0 10px;
-    font: 11px/1.4 var(--pixel);
-    color: var(--accent);
+  /* 広い画面では、左にプロフィール、右に一覧を並べる */
+  @media (min-width: 860px) {
+    .layout {
+      grid-template-columns: 320px minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      width: min(100%, 960px);
+    }
+
+    .lists {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
+
+  section > :last-child {
+    margin-bottom: 0;
   }
 
   .profile {
-    display: flex;
-    align-items: center;
+    display: grid;
+    justify-items: center;
     gap: 14px;
-    margin-bottom: 10px;
+    text-align: center;
   }
 
   .who {
-    flex: 1;
     min-width: 0;
+    max-width: 100%;
   }
 
-  .edit {
+  .who h1 {
+    margin: 0;
+  }
+
+  .code {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .swatch {
     flex: none;
-    align-self: flex-start;
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--field-line);
+    border-radius: 50%;
   }
 
   /* プロフィールの編集 */
   .avatar-edit {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
+    margin-bottom: 10px;
   }
 
   .avatar-actions {
@@ -686,40 +721,19 @@ onMount(() => {
     pointer-events: none;
   }
 
-  label.btn {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  label.btn.disabled {
-    opacity: 0.5;
-    cursor: default;
+  label.btn:focus-within {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
   }
 
   .profile-form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
-    margin-top: 12px;
   }
 
-  .field {
-    display: grid;
-    gap: 4px;
-    font-size: 12px;
-  }
-
-  .profile-form input[type="text"] {
-    width: 100%;
-    min-height: 38px;
-    padding: 0 10px;
-    font: 15px/1 "DotGothic16", sans-serif;
-    color: var(--ink);
-    background: #000;
-    border: 2px solid var(--ink);
-  }
-
-  .profile-form input[aria-invalid="true"] {
-    border-color: #ff8a8a;
+  .profile-form p {
+    margin: 0;
   }
 
   .color-row {
@@ -729,190 +743,106 @@ onMount(() => {
 
   .color-row input[type="color"] {
     flex: none;
-    width: 44px;
-    height: 38px;
-    padding: 2px;
-    background: #000;
-    border: 2px solid var(--ink);
+    width: 52px;
+    height: 46px;
+    padding: 5px;
+    background: var(--fill);
+    border: 1px solid var(--field-line);
+    border-radius: 14px;
     cursor: pointer;
-  }
-
-  .color-row input[type="text"] {
-    font-family: ui-monospace, Menlo, monospace;
-    font-size: 14px;
   }
 
   .form-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
-    margin-top: 8px;
-  }
-
-  .name {
-    margin: 0;
-    font-size: 17px;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-
-  .code {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    font-size: 12px;
-    opacity: 0.8;
-  }
-
-  .swatch {
-    flex: none;
-    width: 11px;
-    height: 11px;
-    border: 1px solid var(--ink);
-  }
-
-
-  .status {
-    margin: 0 0 10px;
-    font-size: 12px;
-    opacity: 0.8;
+    margin-top: 12px;
   }
 
   .items {
     list-style: none;
-    margin: 12px 0 10px;
+    margin: 0 0 16px;
     padding: 0;
   }
 
   .items li {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 4px 0;
-    border-bottom: 1px dashed rgb(216 210 200 / 0.35);
+    gap: 12px;
+    min-height: 52px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .items li:last-child {
+    border-bottom: 0;
   }
 
   .item-name {
     flex: 1;
     min-width: 0;
-    overflow-wrap: anywhere;
   }
 
-  .items small {
-    font-size: 11px;
-    opacity: 0.75;
-  }
-
-  /* トップの LOGIN・ABOUT と同じ、四角いボタン */
-  .btn {
-    min-height: 40px;
-    padding: 0 16px;
-    font: inherit;
+  small {
     font-size: 13px;
-    color: var(--ink);
-    background: var(--bg);
-    border: 2px solid var(--ink);
-    box-shadow: 2px 2px 0 #000;
-    cursor: pointer;
+    color: var(--muted);
   }
 
-  .btn:hover {
-    background: var(--ink);
-    color: var(--bg);
+  .remaining {
+    margin-left: 10px;
   }
 
-  .btn:active {
-    transform: translate(2px, 2px);
-    box-shadow: none;
+  .btn ~ .items,
+  .issued {
+    margin-top: 16px;
   }
 
-  .btn.small {
-    min-height: 32px;
-    padding: 0 10px;
-    font-size: 12px;
+  .issued-actions {
+    display: flex;
+    gap: 8px;
+    margin: 8px 0;
   }
 
-  .account {
+  .muted {
+    color: var(--muted);
+  }
+
+  .notice {
+    margin: 10px 0 0;
+    font-size: 13px;
+  }
+
+  section > .error {
+    margin: 10px 0 0;
+  }
+
+  .leave {
     display: grid;
-    gap: 4px;
-    margin-top: 24px;
+    align-content: start;
+    gap: 6px;
   }
 
-  .logout {
-    color: #ff9a9a;
-    border-color: #ff9a9a;
-  }
-
-  .logout:hover {
-    background: #ff9a9a;
-    color: var(--bg);
+  .leave .error {
+    margin: 0;
+    text-align: center;
   }
 
   .delete-account {
     justify-self: center;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 12px;
-    border: 0;
-    background: none;
-    color: #ff9a9a;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
+    color: var(--danger);
+    background: none;
+    border: 0;
     text-decoration: underline;
+    text-underline-offset: 3px;
     cursor: pointer;
   }
 
   .delete-account:disabled {
     opacity: 0.6;
     cursor: default;
-  }
-
-  .remaining {
-    margin-left: 10px;
-    font-size: 11px;
-    opacity: 0.75;
-  }
-
-  .issued {
-    margin: 12px 0 0;
-  }
-
-  .url {
-    width: 100%;
-    min-height: 38px;
-    padding: 0 10px;
-    font: 12px/1 ui-monospace, Menlo, monospace;
-    color: var(--ink);
-    background: #000;
-    border: 2px solid var(--ink);
-  }
-
-  .issued-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-  }
-
-  .muted {
-    opacity: 0.6;
-  }
-
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .btn:disabled:hover {
-    background: var(--bg);
-    color: var(--ink);
-  }
-
-  .notice,
-  .error {
-    margin: 8px 0 0;
-    font-size: 12px;
-  }
-
-  .error {
-    color: #ffb3b3;
   }
 </style>
