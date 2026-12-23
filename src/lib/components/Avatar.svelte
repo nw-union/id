@@ -46,8 +46,8 @@ onMount(() => {
     box-sizing: border-box;
     width: var(--size);
     height: var(--size);
-    padding: calc(var(--size) * 0.04);
-    border: calc(var(--size) * 0.045) solid var(--ring);
+    /* 縁の太さは soko のアイコンと同じ。画像との間に隙間を空けると、縁が太く見える */
+    border: calc(var(--size) * 0.0525) solid var(--ring);
     border-radius: 50%;
     background: var(--fill);
     color: var(--ink);
@@ -62,6 +62,5 @@ onMount(() => {
     height: 100%;
     object-fit: cover;
     display: block;
-    border-radius: 50%;
   }
 </style>
