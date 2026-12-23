@@ -28,7 +28,7 @@ export type EventSigningKey = {
 };
 
 /**
- * 環境変数の JWK（JSON の文字列）を読む. ES256（P-256）の秘密鍵でなければ null
+ * 環境変数の JWK（JSON の文字列）を読む. ES256（P-256）の秘密鍵として使えなければ null
  */
 export const parseEventSigningKey = async (
   raw: string | undefined,
@@ -38,6 +38,8 @@ export const parseEventSigningKey = async (
     const jwk = JSON.parse(raw) as JWK;
     if (jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.d) return null;
     const { d: _d, ...pub } = jwk;
+    // 形は合っていても使えない鍵（値の写し間違いなど）は、送るときではなくここで落とす
+    await importJWK(jwk, "ES256");
     const kid = jwk.kid ?? (await calculateJwkThumbprint(pub));
     return {
       privateJwk: { ...jwk, kid, alg: "ES256" },
@@ -69,42 +71,60 @@ export const buildSetPayload = (
 });
 
 /**
- * 送信の adapter を作る. 鍵か発行者（id の origin）がなければ, 送るたびに ExternalError（後で送り直す）
+ * 送信の adapter を作る. 鍵か発行者（id の origin）がなければ, checkReady も send も ExternalError
  */
 export const newEventSender = (
   issuer: string | undefined,
   getKey: () => Promise<EventSigningKey | null>,
   fetcher: typeof fetch = fetch,
-): EventSenderPort => ({
-  send: (event) =>
-    rslt.tryAsync(
-      async () => {
-        const key = await getKey();
-        if (!issuer || !key)
-          throw new Error(
-            "イベントの署名の鍵（EVENT_SIGNING_KEY）か発行者（ID_ORIGIN）が未設定です",
-          );
-        const token = await new SignJWT(buildSetPayload(issuer, event))
-          .setProtectedHeader({
-            alg: "ES256",
-            kid: key.kid,
-            typ: "secevent+jwt",
-          })
-          .sign(await importJWK(key.privateJwk, "ES256"));
-        const res = await fetcher(event.endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/secevent+jwt",
-            Accept: "application/json",
-          },
-          body: token,
-          redirect: "manual",
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-        if (res.status < 200 || res.status >= 300)
-          throw new Error(`HTTP ${res.status}`);
-      },
-      (e) =>
-        newExternalError(`イベントを送れませんでした: ${event.endpoint}`, e),
-    ),
-});
+): EventSenderPort => {
+  const readConfig = async () => {
+    const key = await getKey();
+    if (!issuer || !key)
+      throw new Error(
+        "イベントの署名の鍵（EVENT_SIGNING_KEY）か発行者（ID_ORIGIN）が未設定か、正しくありません",
+      );
+    return { issuer, key };
+  };
+  return {
+    checkReady: () =>
+      rslt.tryAsync(
+        async () => {
+          await readConfig();
+        },
+        (e) =>
+          newExternalError(
+            "イベントを送る設定がないので、送らずに残しています",
+            e,
+          ),
+      ),
+
+    send: (event) =>
+      rslt.tryAsync(
+        async () => {
+          const { issuer, key } = await readConfig();
+          const token = await new SignJWT(buildSetPayload(issuer, event))
+            .setProtectedHeader({
+              alg: "ES256",
+              kid: key.kid,
+              typ: "secevent+jwt",
+            })
+            .sign(await importJWK(key.privateJwk, "ES256"));
+          const res = await fetcher(event.endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/secevent+jwt",
+              Accept: "application/json",
+            },
+            body: token,
+            redirect: "manual",
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+          });
+          if (res.status < 200 || res.status >= 300)
+            throw new Error(`HTTP ${res.status}`);
+        },
+        (e) =>
+          newExternalError(`イベントを送れませんでした: ${event.endpoint}`, e),
+      ),
+  };
+};

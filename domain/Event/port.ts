@@ -41,5 +41,8 @@ export interface OutboxRepositoryPort {
  * イベントを送る (署名つきの SET を作って POST する). 2xx 以外の応答・通信の失敗は ExternalError
  */
 export interface EventSenderPort {
+  // 送る準備 (署名の鍵と発行者の設定) ができているか. できていなければ ExternalError
+  checkReady(): ResultAsync<void, AppError>;
+
   send(event: PendingEvent): ResultAsync<void, AppError>;
 }

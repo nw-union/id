@@ -79,7 +79,7 @@ Cookie は各サービスのホストだけのもの（`Domain` 属性を付け�
 | :-- | :-- | :-- |
 | `domain/Member`（招待: `issueInvite`・`revokeInvite`・`checkInvite`・`claimInvite`・`linkInvitedUser`・`listInvites`） | **id** | そのまま移す。発行・取り消し・一覧の画面は id の ACCOUNT のポップアップと soko（4.6）。招待リンクでの登録は id |
 | `domain/Member`（プロフィール: `updateProfile`・`validateSignUp`・`changeAvatar`・`removeAvatar`・`getAvatarFile`・`getDisplayUser`・`hasPasskey`） | **id** | soko は表示に要る値（名前・色・アイコンの URL）をセッションの Cookie に持つ（4.2）。編集の画面は soko に置き、id のアカウントの API（4.6）を呼ぶ |
-| `domain/Member`（アカウント: `cleanupDeletedUser`・`checkPasskeyDeletion`・`checkOAuthConsent`） | **id** | `cleanupDeletedUser` は 2 つに割れる。id はアイコン・招待を消し、soko の分（購読・視聴記録）はイベントで soko が消す（5 章） |
+| `domain/Member`（アカウント: `cleanupDeletedUser`・`deletePasskey`・`checkOAuthConsent`） | **id** | `cleanupDeletedUser` は 2 つに割れる。id はアイコン・招待を消し、soko の分（購読・視聴記録）はイベントで soko が消す（5 章） |
 | `domain/Member`（接続中のアプリ: `listConnectedApps`・`revokeConnectedApp`） | **id** | OAuth のトークンを発行するのが id になるため。一覧と取り消しの画面は soko（4.6） |
 | `domain/Member`（`getMemberStatus`） | **soko** に残す | MCP のトークンを止めるのに使う。soko の `members`（3.3）にいるかで判断する |
 | `domain/Content` | soko | 変更なし（`listMembers` の読み先だけ 3.3 の `members`） |

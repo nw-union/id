@@ -27,6 +27,7 @@
     "server",
     "lib",
     "e2e",
+    "scripts/*.test.ts",
     "auth.ts"
   ]
 }

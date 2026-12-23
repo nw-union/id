@@ -172,7 +172,7 @@ sequenceDiagram
 - **パスキー**は、端末の本人確認（生体認証・PIN。`userVerification: required`）と、発見可能なクレデンシャル（`residentKey: required`）を必須にする。ユーザー名を入れずにログインでき、端末を持っているだけでは通らない。rpID は id のホスト名
 - **ログインし直したばかりのセッション**（10 分以内。`FRESH_AGE_SECONDS`）でだけ、パスキーの追加・削除、退会、外部のアプリへの許可ができる。セッションが盗まれても、パスキーを差し替えて乗っ取られないように。許可済みの外部のアプリがつなぎ直すとき（authorize）も、セッションが古ければログインし直してもらう
 - **ログインし直したとき**は、そのブラウザの古いセッションを終わらせ、サービスに出したトークンを新しいセッションに付け替える（`server/http/session-handover.ts`）。古いセッションが残って、ログアウトの後も使えることがないように
-- **最後のパスキー**は、画面だけでなくサーバー側でも削除させない（ログインの手段がなくなるため）
+- **最後のパスキー**は、画面だけでなくサーバー側でも削除させない（ログインの手段がなくなるため）。数の確認と削除は 1 文の SQL で行うので、同時に削除しても 1 つは残る
 - **プロフィール**: 変えるのはアカウントの API（`PATCH /api/account/profile`・`/api/account/avatar`）だけ。better-auth の `/update-user` は閉じ、`color` は登録でも設定させない（`input: false`）。名前は前後の空白を除いて 1〜30 文字。イメージカラーは `#rrggbb` だけ（style に埋め込むので、検証を通った値だけを保存する）。アイコンは JPEG・PNG・WebP の 2 MB まで（中身のバイト列で形式を確かめる）。R2 にランダムなキー（`<32 桁の 16 進>.jpg|png|webp`）で置き、キーを知らない人は辿り着けない
 
 ### soko からの引き継ぎ
@@ -180,7 +180,7 @@ sequenceDiagram
 soko を id でのログインに切り替えたとき、soko のメンバーを**同じユーザー ID のまま** id に写した（soko の視聴記録などはユーザー ID で結び付いているため）。soko のパスキーは id では使えない（rpID が違う）ので、メンバーごとの**引き継ぎリンク**で元のアカウントに入り、パスキーを作り直してもらう。
 
 ```sh
-bun scripts/create-claim.mjs --remote                     # パスキーのない人全員の引き継ぎリンクを作る（--user <ID> で 1 人だけ）
+bun scripts/create-claim.mjs --remote                     # パスキーのない人全員の引き継ぎリンクを作る（--user <ID> で 1 人だけ。値を忘れたら、何も作らずに止まる）
 ```
 
 - **引き継ぎリンク**: `/claim?token=<トークン>`（`domain/Member/rule.ts` の `claimUrl`）。トークンの形とハッシュは招待と同じ。有効期限は既定 14 日（`--days`）。作り直すと前の未使用のリンクは消える
@@ -267,6 +267,7 @@ sequenceDiagram
 
 - 形式は Security Event Token（RFC 8417）の Push（RFC 8935）。ヘッダーは `typ: secevent+jwt`・`alg: ES256`・`kid`。クレームは `iss`（`ID_ORIGIN`）・`aud`（client_id）・`sub`・`jti`・`iat` と、`events: {"<id>/events/user.deleted": {"subject": {"format": "opaque", "id": "<ユーザー ID>"}}}`
 - 送り先は、登録したクライアントの `metadata.events_uri`（soko なら `/api/id/events`）。受け取るのは `skip_consent` の自社のクライアントだけ
+- `EVENT_SIGNING_KEY` か `ID_ORIGIN` が未設定か正しくない間は、送らずに残す（回数に数えないので諦めない）。送るものがあれば cron がエラーになるので、ログで気付ける。設定すれば送られる
 - ユーザーを消す前に outbox に積むので、積むとき・送るときに失敗してもイベントは失われない。ユーザーがいる間は送らないので、退会に失敗しても届かない。受け取る側は、何度届いても同じ結果になる（冪等な）ように作る
 
 ### 守り
@@ -275,7 +276,7 @@ sequenceDiagram
 | :-- | :-- | :-- |
 | セッションを盗まれてパスキーを差し替えられる | パスキーの追加・削除と退会は、ログインし直したばかり（10 分以内）のセッションだけ | `auth.ts` の `freshAge`・`hooks.before` |
 | セッションを盗まれて、外部のアプリとしてトークンを取られる | 外部のアプリに認可コードを出すのは、許可済みでも、ログインし直したばかり（10 分以内）のセッションだけ。許可のスコープを書き換える better-auth の API は閉じる | `auth.ts` の `signup.shouldRedirect`・`disabledPaths` |
-| ログインの手段がなくなる | 最後のパスキーはサーバー側でも削除させない | `checkPasskeyDeletion` |
+| ログインの手段がなくなる | 最後のパスキーはサーバー側でも削除させない（同時に削除しても 1 つは残る） | `deletePasskey` |
 | パスキーのないまま、ほかのサービスに入る | authorize を止めて `/welcome` へ回す | `auth.ts` の `hooks.before` |
 | ログインせずに同意の画面を見る | loader で `/login` へ送る | `pages/oauth/consent.server.ts` |
 | 自社のクライアントを勝手に登録される（同意なしでログインさせられる） | 登録の画面と API を持たない。better-auth のクライアントの管理の API は誰にも許さず（`clientPrivileges: () => false`）、登録は本番の DB に書ける人（deploy できる人）がスクリプトで行う | `auth.ts`・`scripts/register-client.mjs` |
@@ -400,7 +401,7 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | WF | `changeAvatar` | アイコン画像を差し替える |
 | WF | `removeAvatar` | アイコン画像を外す |
 | WF | `cleanupDeletedUser` | 退会後の後始末（画像・未使用の招待） |
-| WF | `checkPasskeyDeletion` | パスキーを削除してよいか確かめる |
+| WF | `deletePasskey` | パスキーを削除する。最後の 1 つは消さない |
 | WF | `checkOAuthConsent` | 外部のアプリへの許可の前に、ログインし直した直後か確かめる |
 | Qry | `getProfile` | 本人のプロフィール（アカウントの API） |
 | Qry | `getDisplayUser` | 画面に出すユーザー |
@@ -424,7 +425,7 @@ Web 層（`pages/`・`routes/`・`middleware/`・`crons/`・`auth.ts`）は、`d
 | 種類 | 名前 | 内容 |
 | :-- | :-- | :-- |
 | WF | `publishUserDeleted` | 退会を、イベントを受け取るサービスごとに outbox へ積む。ユーザーを消す前に呼ぶ |
-| WF | `deliverEvents` | outbox のイベントを Security Event Token（RFC 8417）にして送る（RFC 8935）。失敗したら 1 分から倍々（最大 6 時間）で再送し、14 回で諦める。`crons/deliver-events.ts` が 5 分ごとに呼ぶ |
+| WF | `deliverEvents` | outbox のイベントを Security Event Token（RFC 8417）にして送る（RFC 8935）。失敗したら 1 分から倍々（最大 6 時間）で再送し、14 回で諦める。`EVENT_SIGNING_KEY` か `ID_ORIGIN` がなければ、回数を進めずにエラーにする。`crons/deliver-events.ts` が 5 分ごとに呼ぶ |
 
 <br/>
 <br/>

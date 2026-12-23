@@ -9,9 +9,19 @@ import { createTestApp, type TestApp } from "void/testing";
 const FRESH_AGE_MS = 10 * 60 * 1000;
 const SOKO_CALLBACK = "https://soko.nw-union.net/auth/callback";
 
+// イベントの署名の鍵と発行者。設定がないと、イベントを送ろうとしない
+const EVENT_VARS = {
+  ID_ORIGIN: "https://id.invalid",
+  EVENT_SIGNING_KEY: JSON.stringify(
+    generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({
+      format: "jwk",
+    }),
+  ),
+};
+
 let app: TestApp;
 before(async () => {
-  app = await createTestApp();
+  app = await createTestApp({ vars: EVENT_VARS });
 });
 beforeEach(() => app.reset());
 after(() => app.dispose());
@@ -406,6 +416,84 @@ describe("退会", () => {
     assert.equal(res.status, 200);
     assert.equal(await count("user WHERE id = ?", userId), 0);
     assert.equal(await count(`${events} AND attempts = 1`), 1);
+  });
+});
+
+describe("イベントを送る設定がないときの退会", () => {
+  let configured: TestApp;
+  before(async () => {
+    configured = app;
+    app = await createTestApp();
+  });
+  after(async () => {
+    await app.dispose();
+    app = configured;
+  });
+
+  it("退会は成功にし, イベントは送った回数を増やさずに残す", async () => {
+    const { userId, cookie } = await signUp();
+    await registerSoko();
+    const res = await post("/api/auth/delete-user", {}, cookie);
+    assert.equal(res.status, 200, JSON.stringify(app.logs));
+    assert.equal(await count("user WHERE id = ?", userId), 0);
+    assert.equal(await count("event_outbox WHERE attempts = 0"), 1);
+    assert.match(JSON.stringify(app.logs), /イベントを送る設定がない/);
+  });
+});
+
+// ----------------------------------------------------------------------------
+// パスキーの削除
+// ----------------------------------------------------------------------------
+describe("パスキーの削除", () => {
+  const remove = (id: unknown, cookie: string) =>
+    post("/api/auth/passkey/delete-passkey", { id }, cookie);
+  const passkeysOf = async (userId: string) => {
+    const row = await sql(
+      "SELECT json_group_array(id) AS ids FROM passkey WHERE userId = ?",
+      userId,
+    ).first<{ ids: string }>();
+    return JSON.parse(row?.ids ?? "[]") as string[];
+  };
+
+  it("同時に全部消そうとしても, 1 つは残る", async () => {
+    const { userId, cookie } = await signUp();
+    for (let i = 0; i < 5; i++) await newAuthenticator(userId);
+    const results = await Promise.all(
+      (await passkeysOf(userId)).map((id) => remove(id, cookie)),
+    );
+    assert.deepEqual(
+      results.map((r) => r.status).sort(),
+      [200, 200, 200, 200, 400],
+    );
+    assert.equal((await passkeysOf(userId)).length, 1);
+  });
+
+  it("応答は better-auth と同じ形. 最後の 1 つは理由を返して断る", async () => {
+    const { userId, cookie } = await signUp();
+    await newAuthenticator(userId);
+    await newAuthenticator(userId);
+    const [first, last] = await passkeysOf(userId);
+    const removed = await remove(first, cookie);
+    assert.equal(removed.status, 200, JSON.stringify(app.logs));
+    assert.deepEqual(await removed.json(), { status: true });
+    const refused = await remove(last, cookie);
+    assert.equal(refused.status, 400);
+    assert.match(await refused.text(), /最後のパスキーは削除できません/);
+  });
+
+  it("未ログイン・ほかの人のパスキー・古いセッション・正しくない ID では消さない", async () => {
+    const a = await signUp();
+    const b = await signUp();
+    for (const { userId } of [a, a, b, b]) await newAuthenticator(userId);
+    const [target] = await passkeysOf(a.userId);
+    assert.equal((await remove(target, "")).status, 401);
+    assert.equal((await remove(target, b.cookie)).status, 404);
+    assert.equal((await remove({ ne: "x" }, a.cookie)).status, 400);
+    await makeStale();
+    const stale = await remove(target, a.cookie);
+    assert.equal(stale.status, 403);
+    assert.match(await stale.text(), /SESSION_NOT_FRESH/);
+    assert.equal(await count("passkey"), 4);
   });
 });
 

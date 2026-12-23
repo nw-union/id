@@ -175,17 +175,18 @@ type CleanupDeletedUser = (
 export type CleanupDeletedUserCmd = { userId: string; image: unknown };
 
 /**
- * CheckPasskeyDeletion パスキーを削除してよいか確かめる
+ * DeletePasskey パスキーを削除する
  *
- * ログインし直したばかりでなければ ForbiddenError (code: SESSION_NOT_FRESH), 最後のパスキーなら ValidationError
+ * ログインし直したばかりでなければ ForbiddenError (code: SESSION_NOT_FRESH), 最後のパスキーなら ValidationError,
+ * 本人のパスキーでなければ NotFoundError. 同時に呼ばれても, 必ず 1 つは残る
  */
-type CheckPasskeyDeletion = (
-  cmd: CheckPasskeyDeletionCmd,
-) => ResultAsync<void, AppError>;
+type DeletePasskey = (cmd: DeletePasskeyCmd) => ResultAsync<void, AppError>;
 
-export type CheckPasskeyDeletionCmd = {
+export type DeletePasskeyCmd = {
+  userId: string;
+  // 要求の本体から来る値. 中で検証する
+  passkeyId: unknown;
   sessionCreatedAt: Date;
-  passkeyCount: number;
 };
 
 /**
@@ -370,7 +371,7 @@ export interface MemberUsecase {
   changeAvatar: ChangeAvatar;
   removeAvatar: RemoveAvatar;
   cleanupDeletedUser: CleanupDeletedUser;
-  checkPasskeyDeletion: CheckPasskeyDeletion;
+  deletePasskey: DeletePasskey;
   checkOAuthConsent: CheckOAuthConsent;
 
   // Commands: 外部のアプリ・自社のサービス

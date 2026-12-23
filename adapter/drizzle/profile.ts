@@ -14,6 +14,21 @@ export const newProfileRepository = (db: Database): ProfileRepositoryPort => ({
       (rows) => rows[0]?.count ?? 0,
     ),
 
+  // 消せなかったときだけ、理由を調べる（表示のためだけなので、削除と別の文でよい）
+  deletePasskeyUnlessLast: (user, passkey) =>
+    query("deletePasskeyUnlessLast", async () => {
+      const deleted = await db.all<{ id: string }>(sql`
+        DELETE FROM passkey
+        WHERE id = ${passkey} AND userId = ${user}
+          AND (SELECT COUNT(*) FROM passkey WHERE userId = ${user}) > 1
+        RETURNING id`);
+      if (deleted.length > 0) return "deleted";
+      const rest = await db.all<{ id: string }>(
+        sql`SELECT id FROM passkey WHERE id = ${passkey} AND userId = ${user}`,
+      );
+      return rest.length > 0 ? "last" : "missing";
+    }),
+
   readImage: (user) =>
     stepAsync(
       query("readImage", () =>

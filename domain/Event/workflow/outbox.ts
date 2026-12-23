@@ -6,6 +6,7 @@ import {
   type Result,
   type ResultAsync,
   stepAsync,
+  throughAsync,
 } from "@nw-union/nw-utils/lib/rslt";
 import type { AppError } from "../../shared/error.ts";
 import type { ClockPort, RandomPort } from "../../shared/port.ts";
@@ -32,7 +33,7 @@ const MAX_BACKOFF_MS = 6 * 60 * MINUTE_MS;
 // 依存
 // ----------------------------------------------------------------------------
 type OutboxRepository = OutboxRepositoryPort;
-type EventSender = Pick<EventSenderPort, "send">;
+type EventSender = Pick<EventSenderPort, "checkReady" | "send">;
 
 // ----------------------------------------------------------------------------
 // Step: イベントを作る
@@ -174,7 +175,11 @@ export const newOutboxWorkflow = (
       stepAsync(
         // Step 1. 送る日時が来たものを引く
         r.listDue(clock.now(), clampLimit(limit)),
-        // Step 2. 1 件ずつ送る. DB のエラーが出たら, そこで止める
+        // Step 2. 送るものがあれば, 送る準備ができているか確かめる. できていなければ, 回数を進めずに失敗にする
+        throughAsync(async (events) =>
+          events.length === 0 ? ok(undefined) : sender.checkReady(),
+        ),
+        // Step 3. 1 件ずつ送る. DB のエラーが出たら, そこで止める
         async (events): ResultAsync<DeliverEventsEvt, AppError> => {
           const counts: DeliverEventsEvt = {
             delivered: 0,

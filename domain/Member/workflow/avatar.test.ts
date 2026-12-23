@@ -45,6 +45,7 @@ const newFakes = (
 
   const repo: ProfileRepositoryPort = {
     countPasskeys: () => okAsync(0),
+    deletePasskeyUnlessLast: notUsed,
     readImage: (user) => okAsync(images.get(user) ?? null),
     readProfile: notUsed,
     updateProfile: notUsed,
@@ -94,6 +95,7 @@ const body = new ReadableStream();
 const newQueryFakes = (passkeys = 0, failGet = false) => {
   const repo: ProfileRepositoryPort = {
     countPasskeys: (user) => okAsync(user === "user1" ? passkeys : 0),
+    deletePasskeyUnlessLast: notUsed,
     readImage: notUsed,
     readProfile: notUsed,
     updateProfile: notUsed,
