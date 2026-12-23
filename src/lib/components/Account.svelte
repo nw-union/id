@@ -464,7 +464,7 @@ onMount(() => {
 <!-- アイコン・名前・イメージカラー。「編集」で変えられる -->
 {#if !editing}
   <section class="glass profile" aria-label="プロフィール">
-    <Avatar name={user.name} color={user.color} image={user.image} size={5} />
+    <Avatar name={user.name} color={user.color} image={user.image} size={4.5} />
     <div class="who">
       <h1>{user.name}</h1>
       <p class="code"><span class="swatch" style:background={user.color} aria-hidden="true"></span>{user.color}</p>
@@ -475,7 +475,7 @@ onMount(() => {
   <section class="glass editor" aria-labelledby="profile-title">
     <h2 id="profile-title">プロフィールを編集</h2>
     <div class="avatar-edit">
-      <Avatar name={nameInput.trim() || user.name} color={colorValid ? colorInput : user.color} image={user.image} size={5} />
+      <Avatar name={nameInput.trim() || user.name} color={colorValid ? colorInput : user.color} image={user.image} size={4.5} />
       <div class="avatar-actions">
         <label class="btn small" class:disabled={avatarBusy}>
           {avatarBusy ? "送信しています…" : "画像を選ぶ"}
