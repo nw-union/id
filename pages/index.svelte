@@ -10,9 +10,5 @@
 {#if user}
   <Account />
 {:else}
-  <div class="glass card">
-    <h1>NWU アカウント</h1>
-    <p>ログインすると、プロフィール・パスキー・招待・接続中のアプリを確認したり、変更したりできます。</p>
-    <PasskeyLogin />
-  </div>
+  <PasskeyLogin />
 {/if}

@@ -28,7 +28,7 @@ export default defineConfig({
         name: "viewport",
         content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
-      // theme-color は書かない。Void は同じ name の meta を 1 つにまとめるので、ライト用とダーク用を分けて出せない
+      { name: "theme-color", content: "#0d0e11" },
     ],
   },
 });
