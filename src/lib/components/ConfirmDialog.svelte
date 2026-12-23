@@ -52,16 +52,16 @@ const finish = (ok: boolean) => {
 </dialog>
 
 <style>
-  /* 後ろの文字と重なっても読めるよう、ガラスを濃くする */
+  /* 後ろの文字と重なっても読めるよう、透けない板にする */
   .confirm {
     position: fixed;
-    width: min(100vw - 2.5rem, 22rem);
-    background: color-mix(in srgb, var(--solid) 86%, transparent);
+    width: min(100% - 2.5rem, 22rem);
+    background: var(--plate-solid);
     text-align: center;
   }
 
   .confirm::backdrop {
-    background: rgb(0 0 0 / 0.35);
+    background: var(--scrim);
   }
 
   p {

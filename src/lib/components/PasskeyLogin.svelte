@@ -54,7 +54,7 @@
     margin-inline: auto;
   }
 
-  /* ガラスのボタン。暗い背景でも押せると分かるよう、板（.glass）より明るくして、浮いて見せる */
+  /* ガラスのボタン。暗い背景でも押せると分かるよう、板（.glass）より明るくする */
   .login {
     display: flex;
     align-items: center;
@@ -66,18 +66,14 @@
     font: inherit;
     font-size: 17px;
     font-weight: 600;
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.14));
+    background: var(--plate-button);
     border-radius: 999px;
-    box-shadow:
-      inset 0 1px 1px rgb(255 255 255 / 0.45),
-      inset 0 -10px 18px rgb(255 255 255 / 0.07),
-      0 12px 32px rgb(0 0 0 / 0.45);
     cursor: pointer;
     transition: transform 0.15s;
   }
 
   .login:hover {
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.38), rgb(255 255 255 / 0.22));
+    background: var(--plate-button-hover);
   }
 
   .login:active {
@@ -93,11 +89,11 @@
   /* 透明度を下げる設定の人には、透けないボタンにする */
   @media (prefers-reduced-transparency: reduce) {
     .login {
-      background: #4a4d57;
+      background: #233431;
     }
 
     .login:hover {
-      background: #5a5e69;
+      background: #324642;
     }
   }
 
