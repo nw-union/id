@@ -43,6 +43,7 @@ const newFakes = (
 ) => {
   const deleted: { user: string; client: string }[] = [];
   const deletedSessions: string[] = [];
+  const moved: { from: string; to: string }[] = [];
   const cutoffs: Date[] = [];
   const repo: ConnectionRepositoryPort = {
     listConnectedApps: () =>
@@ -59,6 +60,12 @@ const newFakes = (
         ? errAsync(newDatabaseError("delete"))
         : okAsync(undefined);
     },
+    moveGrantsOfSession: (from, to) => {
+      moved.push({ from, to });
+      return init.fail
+        ? errAsync(newDatabaseError("update"))
+        : okAsync(undefined);
+    },
     deleteUnusedApps: (before) => {
       cutoffs.push(before);
       return init.fail ? errAsync(newDatabaseError("delete")) : okAsync(2);
@@ -72,9 +79,33 @@ const newFakes = (
     wf: newConnectionWorkflow(repo, { now: () => NOW }),
     deleted,
     deletedSessions,
+    moved,
     cutoffs,
   };
 };
+
+// ----------------------------------------------------------------------------
+// moveSessionGrants
+// ----------------------------------------------------------------------------
+describe("moveSessionGrants", () => {
+  it("古いセッションの許可を新しいセッションに付け替える", async () => {
+    const { wf, moved } = newFakes();
+    unwrap(
+      await wf.moveSessionGrants({ fromSessionId: "a", toSessionId: "b" }),
+    );
+    expect(moved).toEqual([{ from: "a", to: "b" }]);
+  });
+
+  it("セッション ID が空なら ValidationError で, 何もしない", async () => {
+    const { wf, moved } = newFakes();
+    const actual = await wf.moveSessionGrants({
+      fromSessionId: "a",
+      toSessionId: "",
+    });
+    expect(unwrapErr(actual).type).toBe("ValidationError");
+    expect(moved).toEqual([]);
+  });
+});
 
 // ----------------------------------------------------------------------------
 // revokeSessionGrants

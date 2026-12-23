@@ -12,7 +12,8 @@ import type { AppError } from "../shared/error.ts";
  * PublishUserDeleted 退会を知らせるイベントを積む
  *
  * イベントを受ける自社のサービス (events_uri を登録したクライアント) ごとに 1 件, outbox に積む.
- * 送るのは DeliverEvents. 送り先がなければ何もしない
+ * 送るのは DeliverEvents. 送り先がなければ何もしない.
+ * ユーザーを消す前に呼ぶ (消した後だと, 積めなかったときにイベントが失われる). ユーザーがいる間は送られないので, 退会に失敗しても届かない
  */
 type PublishUserDeleted = (
   cmd: PublishUserDeletedCmd,

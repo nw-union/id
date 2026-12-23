@@ -10,6 +10,7 @@
     "fmt": "biome format --write .",
     "lint": "biome lint --write .",
     "test": "bun test",
+    "test:e2e": "node --test e2e/auth.e2e.ts",
     "typecheck": "tsc --noEmit",
     "check": "biome format . && biome lint . && tsc --noEmit && bun test"
   },

@@ -308,7 +308,7 @@ id から soko に送るのは **退会（`user.deleted`）だけ**。プロフ�
 
 | イベント | いつ | soko がすること |
 | :-- | :-- | :-- |
-| `user.deleted` | 退会の後（今の `deleteUser.afterDelete`） | 通知の購読・視聴記録を消し、`members` と `sessions` から消す（今の `cleanupDeletedUser` の soko の分）。その人の Cookie は、次の更新（最大 5 分後）で使えなくなる |
+| `user.deleted` | 退会の後（積むのは `deleteUser.beforeDelete`、送るのは `afterDelete`） | 通知の購読・視聴記録を消し、`members` と `sessions` から消す（今の `cleanupDeletedUser` の soko の分）。その人の Cookie は、次の更新（最大 5 分後）で使えなくなる |
 
 ### 5.2 送り方
 

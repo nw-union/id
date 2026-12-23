@@ -94,11 +94,14 @@ export const newOutboxRepository = (db: Database): OutboxRepositoryPort => ({
         rows.map(toSubscriber).filter((s): s is Subscriber => s !== null),
     ),
 
-  // 1 文ずつ入れる（drizzle の batch は db.run(sql) を受け付けない）。送り先は数件なので気にしない
+  // 同じイベントの置き換えを先に消してから、1 文ずつ入れる（drizzle の batch は db.run(sql) を受け付けない）。送り先は数件なので気にしない
   enqueue: (events) =>
     query("enqueue", async () => {
       for (const e of events) {
         const at = toSqliteDatetime(e.occurredAt);
+        await db.run(sql`
+          DELETE FROM event_outbox
+          WHERE event_type = ${e.eventType} AND subject = ${e.subject} AND audience = ${e.audience} AND dead_at IS NULL`);
         await db.run(sql`
           INSERT INTO event_outbox (jti, event_type, subject, audience, endpoint, attempts, next_attempt_at, created_at)
           VALUES (${e.jti}, ${e.eventType}, ${e.subject}, ${e.audience}, ${e.endpoint}, 0, ${at}, ${at})`);
@@ -112,6 +115,7 @@ export const newOutboxRepository = (db: Database): OutboxRepositoryPort => ({
           SELECT id, jti, event_type, subject, audience, endpoint, attempts, created_at
           FROM event_outbox
           WHERE dead_at IS NULL AND next_attempt_at <= ${toSqliteDatetime(now)}
+            AND NOT (event_type = 'user.deleted' AND EXISTS (SELECT 1 FROM user u WHERE u.id = event_outbox.subject))
           ORDER BY next_attempt_at, id
           LIMIT ${limit}`),
       ),

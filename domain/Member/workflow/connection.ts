@@ -1,4 +1,4 @@
-// ワークフロー: 外部のアプリ・自社のサービス (RevokeConnectedApp 外部のアプリへの許可を取り消す・RevokeSessionGrants ログアウトしたセッションから自社のサービスへの許可を取り消す・CleanupUnusedApps 使われていない外部のアプリの登録を消す・接続中のアプリの一覧・自社のサービスの origin)
+// ワークフロー: 外部のアプリ・自社のサービス (RevokeConnectedApp 外部のアプリへの許可を取り消す・RevokeSessionGrants ログアウトしたセッションから自社のサービスへの許可を取り消す・MoveSessionGrants ログインし直したセッションに許可を付け替える・CleanupUnusedApps 使われていない外部のアプリの登録を消す・接続中のアプリの一覧・自社のサービスの origin)
 // 外部のアプリは MCP のクライアント (Claude・ChatGPT など). 自社のサービスは soko など, id でログインするサービス.
 // どちらの許可も better-auth の oauth-provider が OAuth (OIDC) で発行する
 import { sequence, stepAsync } from "@nw-union/nw-utils/lib/rslt";
@@ -18,6 +18,7 @@ type ConnectionRepository = Pick<
   | "listConnectedApps"
   | "deleteGrant"
   | "deleteFirstPartyGrantsOfSession"
+  | "moveGrantsOfSession"
   | "deleteUnusedApps"
   | "listFirstPartyServices"
 >;
@@ -63,6 +64,7 @@ export const newConnectionWorkflow = (
   MemberUsecase,
   | "revokeConnectedApp"
   | "revokeSessionGrants"
+  | "moveSessionGrants"
   | "cleanupUnusedApps"
   | "listConnectedApps"
   | "listFirstPartyOrigins"
@@ -87,6 +89,17 @@ export const newConnectionWorkflow = (
       newSessionId(sessionId),
       // Step 2. DB 削除 (リフレッシュトークン)
       r.deleteFirstPartyGrantsOfSession,
+    ),
+
+  /**
+   * 古いセッションで出した許可を, 新しいセッションに付け替える
+   */
+  moveSessionGrants: ({ fromSessionId, toSessionId }) =>
+    stepAsync(
+      // Step 1. バリデーション: [string, string] -> [SessionId, SessionId]
+      sequence([newSessionId(fromSessionId), newSessionId(toSessionId)]),
+      // Step 2. DB 更新
+      ([from, to]) => r.moveGrantsOfSession(from, to),
     ),
 
   /**

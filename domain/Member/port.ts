@@ -39,7 +39,8 @@ export interface InviteRepositoryPort {
   // inviter の上限と, 数える招待の数
   readUsage(inviter: UserId, now: Date): ResultAsync<InviteUsage, AppError>;
 
-  // 数える招待が上限 (user.inviteLimit, なければ defaultLimit) 未満のときだけ保存する. 保存したら true
+  // 数える招待が上限 (user.inviteLimit, なければ defaultLimit) 未満のときだけ保存する. 保存したら true.
+  // inviter のユーザーがいなければ (退会した後など) 保存しない
   insertInviteIfUnderLimit(
     invite: NewInvite,
     defaultLimit: number,
@@ -134,6 +135,13 @@ export interface ConnectionRepositoryPort {
   // 当てはまるものがなくても成功
   deleteFirstPartyGrantsOfSession(
     session: SessionId,
+  ): ResultAsync<void, AppError>;
+
+  // from のセッションで発行したリフレッシュトークン・アクセストークンの記録を, to のセッションのものにする (外部のアプリのものも).
+  // from のセッションの行が消える前に呼ぶこと. 当てはまるものがなくても成功
+  moveGrantsOfSession(
+    from: SessionId,
+    to: SessionId,
   ): ResultAsync<void, AppError>;
 
   // before より前に登録された外部のアプリのうち, 誰の許可もトークンも残っていないものの登録を消し, 消した数を返す.

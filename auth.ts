@@ -1,5 +1,6 @@
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
+import { match } from "@nw-union/nw-utils/lib/match";
 import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import { defineAuth } from "void/auth";
@@ -7,13 +8,15 @@ import { FRESH_AGE_SECONDS } from "./domain/Member/workflow/account.ts";
 import { DEFAULT_INVITE_LIMIT } from "./domain/Member/workflow/invite.ts";
 import { container } from "./server/container.ts";
 import { valueOrThrowAPIError } from "./server/http/auth-error.ts";
-import { accountClaim } from "./server/http/claim-plugin.ts";
+import { accountClaim, CLAIM_REDEEM_PATH } from "./server/http/claim-plugin.ts";
+import { endReplacedSession } from "./server/http/session-handover.ts";
 import { absoluteImage } from "./server/oauth/picture.ts";
 import { isAllowedRedirectUri } from "./server/oauth/redirect.ts";
 import {
   accountResource,
   DCR_SCOPES,
   FIRST_PARTY_SCOPES,
+  isExternalAppRequest,
   MCP_RESOURCES,
   OAUTH_SCOPES,
   OFFLINE_ACCESS,
@@ -23,7 +26,7 @@ import {
   WORKFLOWZ_MCP_RESOURCE,
   WORKFLOWZ_MCP_SCOPES,
 } from "./server/oauth/scope.ts";
-import { onUserDeleted } from "./server/process/policy.ts";
+import { onUserDeleted, onUserDeleting } from "./server/process/policy.ts";
 
 // id は NWU の ID 基盤（docs/design/split-from-soko.md）。better-auth で、次の 3 つを持つ:
 //   - ログイン（パスキーだけ）と、招待での登録・プロフィール・退会
@@ -89,12 +92,15 @@ export default defineAuth(({ defaults }) => {
       "/reset-password",
       "/send-verification-email",
       "/verify-email",
+      // 外部のアプリへの許可を変えるのは、同意画面（/oauth2/consent）と接続の解除（DELETE /api/account/connections/:clientId）だけにする。
+      // update-consent は本人確認なしでスコープを広げられ、delete-consent はリフレッシュトークンを残す
+      "/oauth2/update-consent",
+      "/oauth2/delete-consent",
     ],
     // パスキーの追加・削除とアカウントの削除は、この時間内にパスキーでログインし直したセッションでだけ受け付ける
     // （セッションが盗まれても、パスキーを差し替えて乗っ取られないように）。既定は 24 時間
     // レート制限（IP ごと）。既定の数え方は Worker のインスタンスごとのメモリで、インスタンスをまたぐと数え直しになり
     // 総当たりを止められないので、DB（rateLimit テーブル）で数える。IP は Void の既定の cf-connecting-ip（偽れない）。
-    // soko のサーバーからのトークンの交換・更新は soko の IP にまとまるが、既定の上限（10 秒に 100 回）に収まる
     rateLimit: {
       ...defaults.rateLimit,
       enabled: true,
@@ -103,6 +109,9 @@ export default defineAuth(({ defaults }) => {
         ...defaults.rateLimit?.customRules,
         // 外部のアプリの登録（DCR）は誰でもできるので、クライアントを大量に作られないようにする
         "/oauth2/register": { window: 60 * 60, max: 10 },
+        // トークンの交換・更新。自社のサービス（soko など）のサーバーからの要求は、そのサーバーの IP にまとまるので、
+        // oauth-provider の既定（60 秒に 20 回）では、使う人が重なると断られる。回数は、window の間が空くと 0 に戻る
+        "/oauth2/token": { window: 10, max: 100 },
         // パスキーでのログイン（チャレンジの発行と検証）
         "/passkey/generate-authenticate-options": { window: 60, max: 20 },
         "/passkey/verify-authentication": { window: 60, max: 10 },
@@ -124,9 +133,11 @@ export default defineAuth(({ defaults }) => {
       // 自社のサービス（soko など）には user.deleted を知らせ、それぞれのデータを消してもらう（server/process/policy.ts）
       deleteUser: {
         enabled: true,
-        afterDelete: async (user) => {
-          await valueOrThrowAPIError(onUserDeleted(user));
+        // 知らせるイベントは消す前に積む（積めなければ退会を止める）。送るのは消えた後
+        beforeDelete: async (user) => {
+          await valueOrThrowAPIError(onUserDeleting(user));
         },
+        afterDelete: onUserDeleted,
       },
       additionalFields: {
         // イメージカラー（#rrggbb）。変えるのはアカウントの API（PATCH /api/account/profile）だけ
@@ -229,6 +240,14 @@ export default defineAuth(({ defaults }) => {
           }),
         );
       }),
+      after: createAuthMiddleware(async (ctx) => {
+        // ログインし直したら、そのブラウザの古いセッションを終わらせる。認可の途中なら、この後に oauth-provider が認可を続ける
+        if (
+          ctx.path === "/passkey/verify-authentication" ||
+          ctx.path === CLAIM_REDEEM_PATH
+        )
+          await endReplacedSession(ctx);
+      }),
     },
     plugins: [
       // 引き継ぎリンク（soko から写したメンバーが、元のアカウントでログインしてパスキーを作り直す）。server/http/claim-plugin.ts
@@ -265,6 +284,22 @@ export default defineAuth(({ defaults }) => {
         clientPrivileges: () => false,
         loginPage: "/login",
         consentPage: "/oauth/consent",
+        // 外部のアプリには、許可済みでも、ログインし直したばかりのセッションでだけ認可コードを出す（古ければ loginPage へ送り、ログインし直したら続ける）。
+        // 盗まれたセッションから、長く使えるリフレッシュトークンを取られないように。自社のサービスのログインは止めない。
+        // signup は本来は登録の続きのための設定だが、認可がどの入口（authorize・consent・ログインの後の続き）から進んでも
+        // コードを出す前に、セッションと要求されたスコープを渡して必ず呼ばれるので、ここで確かめる
+        signup: {
+          shouldRedirect: async ({ session, scopes }) =>
+            isExternalAppRequest(scopes) &&
+            match(
+              await container().memberUsecase.checkOAuthConsent({
+                sessionCreatedAt: new Date(session.createdAt),
+              }),
+            )
+              .ok(() => false)
+              .err(() => true)
+              .exhaustive(),
+        },
         scopes: OAUTH_SCOPES,
         // 認可コード（PKCE 必須）とリフレッシュだけ。client_credentials は使わない
         grantTypes: ["authorization_code", "refresh_token"],
