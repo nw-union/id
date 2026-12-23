@@ -30,16 +30,23 @@
   }
 </script>
 
-<button type="button" class="btn primary wide" onclick={signIn} disabled={pending} aria-busy={pending}>
-  {pending ? "確認しています…" : "パスキーでログイン"}
-</button>
-{#if error}
-  <p role="alert" class="error">{error}</p>
-{/if}
-<p class="note">はじめての人は、メンバーから届いた招待リンクを開いてください。</p>
+<div>
+  <button type="button" class="btn primary wide" onclick={signIn} disabled={pending} aria-busy={pending}>
+    {pending ? "確認しています…" : "パスキーでログイン"}
+  </button>
+  {#if error}
+    <p role="alert" class="error">{error}</p>
+  {/if}
+</div>
 
 <style>
+  div {
+    width: min(100%, 300px);
+    margin-inline: auto;
+  }
+
   p {
     margin: 12px 0 0;
+    text-align: center;
   }
 </style>

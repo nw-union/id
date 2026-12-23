@@ -20,13 +20,15 @@
 
 <style>
   .aura {
+    /* 白や黄色のような明るいイメージカラーでも、背景が暗いままで文字が読めるよう、明るさに上限を付ける */
+    --glow: oklch(from var(--tint) min(l, 0.6) c h);
     position: fixed;
     inset: 0;
     z-index: -1;
     background:
-      radial-gradient(42rem 34rem at 12% 8%, color-mix(in srgb, var(--tint) 50%, transparent), transparent 70%),
-      radial-gradient(36rem 32rem at 92% 38%, light-dark(rgb(255 170 120 / 0.42), rgb(214 104 62 / 0.3)), transparent 70%),
-      radial-gradient(44rem 34rem at 38% 104%, color-mix(in srgb, var(--tint) 38%, transparent), transparent 70%);
+      radial-gradient(42rem 34rem at 12% 8%, color-mix(in srgb, var(--glow) 50%, transparent), transparent 70%),
+      radial-gradient(36rem 32rem at 92% 38%, rgb(214 104 62 / 0.3), transparent 70%),
+      radial-gradient(44rem 34rem at 38% 104%, color-mix(in srgb, var(--glow) 38%, transparent), transparent 70%);
   }
 
   main {
