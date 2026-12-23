@@ -1,7 +1,11 @@
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { match } from "@nw-union/nw-utils/lib/match";
-import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import { defineAuth } from "void/auth";
 import { FRESH_AGE_SECONDS } from "./domain/Member/workflow/account.ts";
@@ -225,20 +229,19 @@ export default defineAuth(({ defaults }) => {
           return;
         }
         if (ctx.path !== "/passkey/delete-passkey") return;
-        // 最後のパスキーを削除するとログインできなくなるため、サーバー側でも拒否する。
-        // パスキーの追加（better-auth の freshSessionMiddleware）と同じく、ログインし直したばかりのセッションだけが削除できる
+        // 最後のパスキーを削除するとログインできなくなるため、サーバー側でも拒否する。better-auth の削除は数を見ないので、
+        // ここで確かめて任せると、同時に 2 つ削除されたときに 1 つも残らない。確認と削除を 1 文で行い、応答もここで返す
+        // （better-auth の削除には進まない）。ログインし直したばかりのセッションだけが削除できる（パスキーの追加と同じ）
         const session = await getSessionFromCtx(ctx);
-        if (!session) return; // 未ログイン時はエンドポイント側の認証で弾かれる
-        const passkeyCount = await ctx.context.adapter.count({
-          model: "passkey",
-          where: [{ field: "userId", value: session.user.id }],
-        });
+        if (!session) throw new APIError("UNAUTHORIZED");
         await valueOrThrowAPIError(
-          container().memberUsecase.checkPasskeyDeletion({
+          container().memberUsecase.deletePasskey({
+            userId: session.user.id,
+            passkeyId: (ctx.body as { id?: unknown } | undefined)?.id,
             sessionCreatedAt: new Date(session.session.createdAt),
-            passkeyCount,
           }),
         );
+        return ctx.json({ status: true });
       }),
       after: createAuthMiddleware(async (ctx) => {
         // ログインし直したら、そのブラウザの古いセッションを終わらせる。認可の途中なら、この後に oauth-provider が認可を続ける

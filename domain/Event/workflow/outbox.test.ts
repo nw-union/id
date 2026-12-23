@@ -62,6 +62,7 @@ const newFakes = (
     due?: PendingEvent[];
     failSend?: (id: number) => boolean;
     failRemove?: boolean;
+    notReady?: boolean;
   } = {},
 ) => {
   const enqueued: NewOutboxEvent[] = [];
@@ -91,6 +92,10 @@ const newFakes = (
     },
   };
   const sender: EventSenderPort = {
+    checkReady: () =>
+      init.notReady
+        ? errAsync(newExternalError("not ready"))
+        : okAsync(undefined),
     send: (event) => {
       sent.push(event.id);
       return init.failSend?.(event.id)
@@ -240,6 +245,28 @@ describe("deliverEvents", () => {
 
     // Assert:
     expect(sent).toEqual([1]);
+  });
+
+  it("送る設定がなければ, 送らず, 回数も進めずに ExternalError", async () => {
+    // Arrange: あと 1 回の失敗で諦めるもの
+    const { wf, sent, rescheduled, dead } = newFakes({
+      due: [pending(1, MAX_ATTEMPTS - 1)],
+      notReady: true,
+    });
+
+    // Act:
+    const actual = await wf.deliverEvents({});
+
+    // Assert:
+    expect(unwrapErr(actual).type).toBe("ExternalError");
+    expect(sent).toEqual([]);
+    expect(rescheduled).toEqual([]);
+    expect(dead).toEqual([]);
+  });
+
+  it("送るものがなければ, 送る設定がなくても成功", async () => {
+    const actual = await newFakes({ notReady: true }).wf.deliverEvents({});
+    expect(unwrap(actual)).toEqual({ delivered: 0, retrying: 0, dead: 0 });
   });
 
   it("DB のエラーが出たら, そこで止めて返す", async () => {

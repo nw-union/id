@@ -9,12 +9,13 @@ import {
 import { newDatabaseError, newStorageError } from "../../shared/error.ts";
 import type { ClockPort } from "../../shared/port.ts";
 import type { AvatarStoragePort, ProfileRepositoryPort } from "../port.ts";
+import type { PasskeyDeletion } from "../type.ts";
 import {
   decidePasskeySetup,
   ensureFreshSession,
-  ensurePasskeyDeletable,
   FRESH_AGE_SECONDS,
   newAccountWorkflow,
+  toDeletionResult,
 } from "./account.ts";
 
 // ----------------------------------------------------------------------------
@@ -27,18 +28,27 @@ const OLD_KEY = `${"00".repeat(16)}.webp`;
 const clock: ClockPort = { now: () => NOW };
 
 const newFakes = (
-  init: { image?: string | null; failDelete?: boolean } = {},
+  init: {
+    image?: string | null;
+    failDelete?: boolean;
+    deletion?: PasskeyDeletion;
+  } = {},
 ) => {
   const images = new Map<string, string | null>([
     ["user1", init.image ?? null],
   ]);
   const updates: { user: string; image: string | null; now: Date }[] = [];
   const deletedUsers: string[] = [];
+  const deletedPasskeys: [string, string][] = [];
   const put: string[] = [];
   const removed: string[] = [];
 
   const repo: ProfileRepositoryPort = {
     countPasskeys: () => okAsync(0),
+    deletePasskeyUnlessLast: (user, passkey) => {
+      deletedPasskeys.push([user, passkey]);
+      return okAsync(init.deletion ?? "deleted");
+    },
     readImage: (user) => okAsync(images.get(user) ?? null),
     readProfile: notUsed,
     updateProfile: notUsed,
@@ -70,6 +80,7 @@ const newFakes = (
     storage,
     updates,
     deletedUsers,
+    deletedPasskeys,
     put,
     removed,
   };
@@ -88,6 +99,7 @@ const body = new ReadableStream();
 const newQueryFakes = (passkeys = 0, failGet = false) => {
   const repo: ProfileRepositoryPort = {
     countPasskeys: (user) => okAsync(user === "user1" ? passkeys : 0),
+    deletePasskeyUnlessLast: notUsed,
     readImage: notUsed,
     readProfile: notUsed,
     updateProfile: notUsed,
@@ -169,14 +181,25 @@ describe("cleanupDeletedUser", () => {
 });
 
 // ----------------------------------------------------------------------------
-// checkPasskeyDeletion
+// deletePasskey
 // ----------------------------------------------------------------------------
-describe("checkPasskeyDeletion", () => {
-  it("今の時計を使って, セッションが新しいか確かめる", async () => {
+describe("deletePasskey", () => {
+  const cmd = { userId: "user1", passkeyId: "pk1", sessionCreatedAt: NOW };
+
+  it("本人のパスキーを消す", async () => {
+    const { wf, deletedPasskeys } = newFakes();
+    expect(isErr(await wf.deletePasskey(cmd))).toBeFalse();
+    expect(deletedPasskeys).toEqual([["user1", "pk1"]]);
+  });
+
+  it("ログインから時間がたっていれば, 消さずに SESSION_NOT_FRESH を返す", async () => {
+    // Arrange:
+    const { wf, deletedPasskeys } = newFakes();
+
     // Act:
-    const actual = await newFakes().wf.checkPasskeyDeletion({
+    const actual = await wf.deletePasskey({
+      ...cmd,
       sessionCreatedAt: new Date(NOW.getTime() - 11 * 60 * 1000),
-      passkeyCount: 2,
     });
 
     // Assert:
@@ -184,6 +207,22 @@ describe("checkPasskeyDeletion", () => {
       type: "ForbiddenError",
       code: "SESSION_NOT_FRESH",
     });
+    expect(deletedPasskeys).toEqual([]);
+  });
+
+  it.each([[undefined], [""], [1], [{ id: "pk1" }]])(
+    "ID が正しくなければ ValidationError: %p",
+    async (passkeyId) => {
+      const { wf, deletedPasskeys } = newFakes();
+      const actual = await wf.deletePasskey({ ...cmd, passkeyId });
+      expect(unwrapErr(actual).type).toBe("ValidationError");
+      expect(deletedPasskeys).toEqual([]);
+    },
+  );
+
+  it("最後のパスキーなら ValidationError", async () => {
+    const actual = await newFakes({ deletion: "last" }).wf.deletePasskey(cmd);
+    expect(unwrapErr(actual).type).toBe("ValidationError");
   });
 });
 
@@ -255,38 +294,22 @@ describe("ensureFreshSession", () => {
   });
 });
 
-describe("ensurePasskeyDeletable", () => {
-  const now = new Date("2026-11-01T00:10:00Z");
-  const fresh = new Date(now.getTime() - (FRESH_AGE_SECONDS - 1) * 1000);
-  const stale = new Date(now.getTime() - FRESH_AGE_SECONDS * 1000);
-
-  it("ログインし直したばかりで, パスキーが 2 つ以上あれば削除できる", () => {
-    expect(isErr(ensurePasskeyDeletable(fresh, 2, now))).toBeFalse();
+describe("toDeletionResult", () => {
+  it("消したら成功", () => {
+    expect(isErr(toDeletionResult("deleted"))).toBeFalse();
   });
 
-  it("ログインから 10 分以上たっていれば, SESSION_NOT_FRESH の ForbiddenError となる", () => {
-    // Act:
-    const actual = ensurePasskeyDeletable(stale, 2, now);
-
-    // Assert:
-    expect(unwrapErr(actual)).toMatchObject({
-      type: "ForbiddenError",
-      message: "Session is not fresh",
-      code: "SESSION_NOT_FRESH",
-    });
-  });
-
-  it("最後のパスキーは削除できない", () => {
-    // Act:
-    const actual = ensurePasskeyDeletable(fresh, 1, now);
-
-    // Assert:
-    expect(unwrapErr(actual)).toMatchObject({
+  it("最後のパスキーは, 理由を画面に出せる ValidationError", () => {
+    expect(unwrapErr(toDeletionResult("last"))).toMatchObject({
       type: "ValidationError",
       details: [
         "passkey: 最後のパスキーは削除できません（ログインできなくなります）",
       ],
     });
+  });
+
+  it("見つからなければ NotFoundError", () => {
+    expect(unwrapErr(toDeletionResult("missing")).type).toBe("NotFoundError");
   });
 });
 

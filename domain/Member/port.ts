@@ -9,6 +9,7 @@ import type {
   InviteUsage,
   IssuedInvite,
   NewInvite,
+  PasskeyDeletion,
   Profile,
   ValidatedProfile,
 } from "./type.ts";
@@ -16,6 +17,7 @@ import type {
   AvatarKey,
   InviteId,
   OAuthClientId,
+  PasskeyId,
   SessionId,
   TokenHash,
 } from "./vo.ts";
@@ -75,11 +77,18 @@ export interface InviteRepositoryPort {
 // プロフィール・アイコン画像
 // ----------------------------------------------------------------------------
 /**
- * ユーザーのリポジトリ (user・passkey テーブルは better-auth が管理している. ここで触るのは user.image とパスキーの数だけ)
+ * ユーザーのリポジトリ (user・passkey テーブルは better-auth が管理している. ここで触るのは user のプロフィールと, パスキーの数・削除だけ)
  */
 export interface ProfileRepositoryPort {
   // ユーザーのパスキーの数 (passkey テーブルは better-auth が管理している)
   countPasskeys(user: UserId): ResultAsync<number, AppError>;
+
+  // user のパスキーを, ほかにもパスキーがあるときだけ消す. 消したら deleted, 最後の 1 つなら last, user のものでなければ missing.
+  // 数の確認と削除は 1 文で行うこと (数えてから消すと, 同時に 2 つ消されたときに 1 つも残らない)
+  deletePasskeyUnlessLast(
+    user: UserId,
+    passkey: PasskeyId,
+  ): ResultAsync<PasskeyDeletion, AppError>;
 
   // user.image. ユーザーがいなければ null
   readImage(user: UserId): ResultAsync<string | null, AppError>;

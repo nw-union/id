@@ -164,6 +164,15 @@ export const newOAuthClientId = newVo(
 export type OAuthClientId = InferVo<typeof newOAuthClientId>;
 
 /**
+ * PasskeyId パスキーの ID (better-auth の passkey.id)
+ */
+export const newPasskeyId = newVo(
+  "PasskeyId",
+  v.chain(v.string, v.minLength(1), v.maxLength(255)),
+);
+export type PasskeyId = InferVo<typeof newPasskeyId>;
+
+/**
  * SessionId id のセッションの ID (better-auth の session.id)
  */
 export const newSessionId = newVo(

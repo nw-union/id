@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { isErr } from "@nw-union/nw-utils/lib/rslt";
 import { unwrap, unwrapErr } from "@nw-union/nw-utils/lib/rslt/testing";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import type { PendingEvent } from "../../domain/Event/type.ts";
@@ -32,15 +33,28 @@ describe("parseEventSigningKey", () => {
     expect(key?.publicJwk.alg).toBe("ES256");
   });
 
-  it.each([[undefined], ["not json"], ['{"kty":"RSA"}']])(
-    "読めなければ null: %p",
-    async (raw) => {
-      expect(await parseEventSigningKey(raw)).toBeNull();
-    },
-  );
+  it.each([
+    [undefined],
+    ["not json"],
+    ['{"kty":"RSA"}'],
+    // 形は合っているが, 使えない鍵
+    [JSON.stringify({ ...JSON.parse(KEY), d: "AAAA" })],
+  ])("読めなければ null: %p", async (raw) => {
+    expect(await parseEventSigningKey(raw)).toBeNull();
+  });
 });
 
 describe("newEventSender", () => {
+  it.each([
+    ["https://id.example", KEY, true],
+    ["https://id.example", undefined, false],
+    [undefined, KEY, false],
+    ["", KEY, false],
+  ])("checkReady: 発行者 %p・鍵 %p なら %p", async (issuer, key, ready) => {
+    const sender = newEventSender(issuer, () => parseEventSigningKey(key));
+    expect(isErr(await sender.checkReady())).toBe(!ready);
+  });
+
   it("署名した SET を POST する", async () => {
     // Arrange:
     const calls: { url: string; init: RequestInit }[] = [];

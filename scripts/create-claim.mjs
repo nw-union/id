@@ -12,6 +12,7 @@
 // 同じ人の未使用のリンクがあれば、取り消して作り直す（前のリンクは使えなくなる）。
 // リンクは 1 回だけ使え、その人がパスキーを作った後は使えない（adapter/drizzle/invite.ts の consumeAccountClaim）
 import { spawnSync } from "node:child_process";
+import { parseArgs } from "node:util";
 import { claimUrl } from "../domain/Member/rule.ts";
 import {
 	createInviteToken,
@@ -24,18 +25,33 @@ function fail(message) {
 	process.exit(1);
 }
 
-const args = process.argv.slice(2);
-const flag = (name) => args.includes(`--${name}`);
-const option = (name) => {
-	const i = args.indexOf(`--${name}`);
-	return i >= 0 ? args[i + 1] : undefined;
+// --user の書き間違いを見逃すと、全員分のリンクを作り直してしまう（配ったリンクが使えなくなる）。
+// 値のないオプション・知らないオプション・余分な引数は、parseArgs（strict）が例外にするので、DB に触る前に止める
+const readArgs = () => {
+	try {
+		const { values } = parseArgs({
+			options: {
+				remote: { type: "boolean", default: false },
+				user: { type: "string" },
+				days: { type: "string", default: "14" },
+				origin: { type: "string" },
+			},
+		});
+		return values;
+	} catch (e) {
+		return fail(e.message);
+	}
 };
+const options = readArgs();
+// 空の値（--user "$ID" で ID が空のときなど）も、書き忘れとみなす
+for (const [name, value] of Object.entries(options))
+	if (typeof value === "string" && value.trim() === "")
+		fail(`--${name} の値が空です`);
 
-const remote = flag("remote");
-const days = Number(option("days") ?? 14);
-const onlyUser = option("user");
+const { remote, user: onlyUser } = options;
+const days = Number(options.days);
 const origin = new URL(
-	option("origin") ??
+	options.origin ??
 		(remote ? "https://id.nw-union.net" : "http://localhost:5173"),
 ).origin;
 if (!Number.isInteger(days) || days < 1 || days > 90)

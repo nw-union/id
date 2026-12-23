@@ -1,15 +1,18 @@
-// ワークフロー: アカウント (CheckPasskeyDeletion パスキーを削除してよいか確かめる・CheckOAuthConsent 外部のアプリへの許可を受け付けてよいか確かめる・CleanupDeletedUser 退会したユーザーの後始末をする・パスキーを作ったか・今のセッションでパスキーを作れるか)
+// ワークフロー: アカウント (DeletePasskey パスキーを削除する・CheckOAuthConsent 外部のアプリへの許可を受け付けてよいか確かめる・CleanupDeletedUser 退会したユーザーの後始末をする・パスキーを作ったか・今のセッションでパスキーを作れるか)
 import { match } from "@nw-union/nw-utils/lib/match";
 import {
   err,
   ok,
   type Result,
+  sequence,
   stepAsync,
   throughAsync,
 } from "@nw-union/nw-utils/lib/rslt";
 import {
   type ForbiddenError,
+  type NotFoundError,
   newForbiddenError,
+  newNotFoundError,
   newValidationErrorWithMessage,
   type ValidationError,
 } from "../../shared/error.ts";
@@ -17,6 +20,8 @@ import type { ClockPort } from "../../shared/port.ts";
 import { newUserId } from "../../shared/vo.ts";
 import type { MemberUsecase, PasskeySetupView } from "../api.ts";
 import type { AvatarStoragePort, ProfileRepositoryPort } from "../port.ts";
+import type { PasskeyDeletion } from "../type.ts";
+import { newPasskeyId } from "../vo.ts";
 import { removeOldAvatar } from "./avatar.ts";
 
 /**
@@ -31,7 +36,7 @@ export const FRESH_AGE_SECONDS = 10 * 60;
 // ----------------------------------------------------------------------------
 type AccountRepository = Pick<
   ProfileRepositoryPort,
-  "countPasskeys" | "deleteUserData"
+  "countPasskeys" | "deletePasskeyUnlessLast" | "deleteUserData"
 >;
 
 // ----------------------------------------------------------------------------
@@ -67,32 +72,28 @@ export const decidePasskeySetup = (
         .exhaustive();
 
 // ----------------------------------------------------------------------------
-// Step: パスキーの削除の確認
+// Step: パスキーの削除の結果
 // ----------------------------------------------------------------------------
 /**
- * パスキーを削除してよいか確かめる
- *
- * - ログインし直したばかりのセッションだけが削除できる (パスキーの追加と同じ)
- * - 最後のパスキーは削除できない (ログインできなくなるため)
+ * 消せなかったときは, 理由をエラーにする. 最後のパスキーは消せない (ログインできなくなるため)
  */
-export const ensurePasskeyDeletable = (
-  sessionCreatedAt: Date,
-  passkeyCount: number,
-  now: Date,
-): Result<void, ForbiddenError | ValidationError> =>
-  match(ensureFreshSession(sessionCreatedAt, now))
-    .ok(
-      (): Result<void, ValidationError> =>
-        passkeyCount <= 1
-          ? err(
-              newValidationErrorWithMessage(
-                "passkey",
-                "最後のパスキーは削除できません（ログインできなくなります）",
-              ),
-            )
-          : ok(undefined),
+export const toDeletionResult = (
+  deletion: PasskeyDeletion,
+): Result<void, ValidationError | NotFoundError> =>
+  match(deletion)
+    .with(
+      "deleted",
+      (): Result<void, ValidationError | NotFoundError> => ok(undefined),
     )
-    .err((e): Result<void, ForbiddenError> => err(e))
+    .with("last", () =>
+      err(
+        newValidationErrorWithMessage(
+          "passkey",
+          "最後のパスキーは削除できません（ログインできなくなります）",
+        ),
+      ),
+    )
+    .with("missing", () => err(newNotFoundError("パスキーが見つかりません")))
     .exhaustive();
 
 // ----------------------------------------------------------------------------
@@ -107,17 +108,26 @@ export const newAccountWorkflow = (
   clock: ClockPort,
 ): Pick<
   MemberUsecase,
-  | "checkPasskeyDeletion"
+  | "deletePasskey"
   | "checkOAuthConsent"
   | "cleanupDeletedUser"
   | "hasPasskey"
   | "getPasskeySetup"
 > => ({
   /**
-   * パスキーを削除してよいか確かめる
+   * パスキーを削除する
    */
-  checkPasskeyDeletion: async ({ sessionCreatedAt, passkeyCount }) =>
-    ensurePasskeyDeletable(sessionCreatedAt, passkeyCount, clock.now()),
+  deletePasskey: ({ userId, passkeyId, sessionCreatedAt }) =>
+    stepAsync(
+      // Step 1. ログインし直したばかりのセッションか確かめる (パスキーの追加と同じ)
+      ensureFreshSession(sessionCreatedAt, clock.now()),
+      // Step 2. バリデーション
+      () => sequence([newUserId(userId), newPasskeyId(passkeyId)]),
+      // Step 3. 最後の 1 つでなければ消す
+      ([user, passkey]) => r.deletePasskeyUnlessLast(user, passkey),
+      // Step 4. 消せなかった理由をエラーにする
+      toDeletionResult,
+    ),
 
   /**
    * 外部のアプリ (MCP のクライアント) への許可を受け付けてよいか確かめる.

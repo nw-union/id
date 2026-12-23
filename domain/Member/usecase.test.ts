@@ -27,7 +27,7 @@ describe("newMemberUsecase", () => {
         "changeAvatar",
         "removeAvatar",
         "cleanupDeletedUser",
-        "checkPasskeyDeletion",
+        "deletePasskey",
         "checkOAuthConsent",
         // Commands: 外部のアプリ・自社のサービス
         "revokeConnectedApp",

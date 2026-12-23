@@ -133,3 +133,8 @@ export interface FirstPartyService {
   readonly redirectUris: string[];
   readonly postLogoutRedirectUris: string[];
 }
+
+/**
+ * パスキーを消そうとした結果 (消した・最後の 1 つなので消さなかった・その人のパスキーではない)
+ */
+export type PasskeyDeletion = "deleted" | "last" | "missing";
