@@ -748,7 +748,7 @@ onMount(() => {
     padding: 5px;
     background: var(--fill);
     border: 1px solid var(--field-line);
-    border-radius: 14px;
+    border-radius: var(--radius);
     cursor: pointer;
   }
 

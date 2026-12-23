@@ -1,21 +1,28 @@
-/* 全画面で使う見た目（リキッドグラス）。pages/layout.svelte が読み込む。
-   端末の設定にかかわらず、いつもダーク。色は変数で持つ。--tint は背景の光の色で、ログイン中は本人のイメージカラー */
+/* 全画面で使う見た目（板ガラス）。pages/layout.svelte が読み込む。
+   端末の設定にかかわらず、いつもダーク。色と角の丸みは変数で持つ */
 :root {
   color-scheme: dark;
-  --ground: #0d0e11;
-  --ink: #f5f5f7;
-  --muted: #b9bbc3;
-  --danger: #ffb1a9;
-  --focus: #7db8ff;
-  --glass: rgb(36 38 45 / 0.56);
-  --glass-top: rgb(66 69 80 / 0.52);
-  --solid: #22242a;
-  --fill: rgb(255 255 255 / 0.1);
-  --fill-hover: rgb(255 255 255 / 0.18);
-  --line: rgb(255 255 255 / 0.15);
-  --field-line: rgb(255 255 255 / 0.42);
-  --shine: rgb(255 255 255 / 0.42);
-  --shadow: rgb(0 0 0 / 0.42);
+  --ground: #1a2423;
+  --ink: #f1f4ef;
+  --muted: #b7c1bb;
+  --danger: #ffaa9f;
+  --focus: #ffd21f;
+  /* ガラスは 1 色の板 */
+  --plate: rgb(17 26 25 / 0.74);
+  --plate-solid: #1f2b29;
+  /* ガラスのボタン。暗い画面でも押せると分かるよう、板より明るい */
+  --plate-button: rgb(38 56 53 / 0.78);
+  --plate-button-hover: rgb(54 77 72 / 0.84);
+  --fill: rgb(236 246 240 / 0.1);
+  --fill-hover: rgb(236 246 240 / 0.18);
+  --line: rgb(226 240 232 / 0.18);
+  --field-line: rgb(226 240 232 / 0.46);
+  --shadow: rgb(4 9 8 / 0.4);
+  --scrim: rgb(4 9 8 / 0.6);
+  --radius: 6px;
+  --font-body:
+    -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP",
+    "Yu Gothic UI", sans-serif;
 }
 
 *,
@@ -32,13 +39,7 @@ html {
 body {
   margin: 0;
   color: var(--ink);
-  font:
-    15px / 1.7 -apple-system,
-    BlinkMacSystemFont,
-    "Hiragino Sans",
-    "Noto Sans JP",
-    "Yu Gothic UI",
-    sans-serif;
+  font: 15px / 1.7 var(--font-body);
   overflow-wrap: anywhere;
 }
 
@@ -60,43 +61,20 @@ p {
 }
 
 /* ---- ガラスの板 ---- */
+/* 光るふちやグラデーションは付けず、細い輪郭だけで見せる */
 .glass {
   position: relative;
   min-width: 0;
   padding: 24px;
   color: var(--ink);
-  background: linear-gradient(165deg, var(--glass-top), var(--glass) 45%);
+  background: var(--plate);
   border: 0;
-  border-radius: 28px;
+  border-radius: var(--radius);
   box-shadow:
-    inset 0 0 22px rgb(255 255 255 / 0.05),
-    0 14px 44px var(--shadow);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
-  backdrop-filter: blur(26px) saturate(180%);
-}
-
-/* ガラスのふちの光。左上と右下だけが明るい */
-.glass::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1.5px;
-  border-radius: inherit;
-  background: linear-gradient(
-    135deg,
-    var(--shine),
-    var(--line) 32%,
-    var(--line) 68%,
-    var(--shine)
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
-  pointer-events: none;
+    inset 0 0 0 1px var(--line),
+    0 12px 28px var(--shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 
 /* 1 枚だけの画面（ログイン・登録・同意など） */
@@ -123,7 +101,6 @@ p {
   background: var(--fill);
   border: 1px solid var(--line);
   border-radius: 999px;
-  box-shadow: inset 0 1px 0 var(--shine);
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -140,7 +117,6 @@ p {
   color: var(--ground);
   background: var(--ink);
   border-color: transparent;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
 .btn.primary:hover {
   background: color-mix(in srgb, var(--ink) 86%, var(--ground));
@@ -182,7 +158,7 @@ input:where(:not([type]), [type="text"]) {
   color: var(--ink);
   background: var(--fill);
   border: 1px solid var(--field-line);
-  border-radius: 14px;
+  border-radius: var(--radius);
 }
 input[aria-invalid="true"] {
   border-color: var(--danger);
@@ -205,7 +181,7 @@ input[aria-invalid="true"] {
 
 @media (prefers-reduced-transparency: reduce) {
   .glass {
-    background: var(--solid);
+    background: var(--plate-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
