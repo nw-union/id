@@ -16,7 +16,7 @@
       "devDependencies": {
         "@biomejs/biome": "^2.6.10",
         "@types/bun": "^1.4.5",
-        "@void/svelte": "1.18.1",
+        "@void/svelte": "1.20.1",
         "typescript": "^7.0.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@^8.3.8000",
         "vite-plus": "^1.7.0",
@@ -506,7 +506,7 @@
 
     "@void/platform": ["@void/platform@1.18.1", "", { "dependencies": { "@void/deploy-core": "1.18.1", "pathslash": "^0.1.0" } }, "sha512-cMRg7ctW4j6njRN+lZgrneObtHMcLvlJ64alqhDWdWZWjt4nt3oFbQ1UdrZA+ojkn6TEDeJqT3uI6WhWMymidg=="],
 
-    "@void/svelte": ["@void/svelte@1.18.1", "", { "dependencies": { "@sveltejs/vite-plugin-svelte": "^7.3.2" }, "peerDependencies": { "svelte": "^5.0.0", "vite": "^8.0.0", "void": "1.18.1" } }, "sha512-3p4bWtoq+Hd/icZMrtMAondei85Xmua2insGMCxnpsVeXTP8XIRizZh6YKgkydzbc+xUTAFex9gFMCitw9n9mg=="],
+    "@void/svelte": ["@void/svelte@1.20.1", "", { "dependencies": { "@sveltejs/vite-plugin-svelte": "^7.3.2" }, "peerDependencies": { "svelte": "^5.0.0", "vite": "^8.0.0", "void": "1.20.1" } }, "sha512-dyP8rvdbFgvFlVxB1YabkVaUieWay6mqo+7MKFBLhDBylvkvbDMzngLWiwnpyOj5WAlthiUFA5WtzxTwDTm1hw=="],
 
     "@voidzero-dev/vite-plus-darwin-arm64": ["@voidzero-dev/vite-plus-darwin-arm64@1.11.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-s+ZAhU98LkIuSEPK3gyLKFHPZxivfC6PHYueTy+P/IFPQtcUEKAiMAvy5L8LpECFpCqq2Zul/KD2h9y8knB+qw=="],
 
