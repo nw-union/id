@@ -99,7 +99,6 @@ const newFakes = (init: Partial<State> = {}) => {
       linked.push({ hash, user });
       return okAsync(undefined);
     },
-    consumeAccountClaim: notUsed,
   };
   return {
     wf: newInviteWorkflow(repo, clock, random),
@@ -120,7 +119,6 @@ const newListFakes = (usage: { limit: number | null; used: number }) => {
     isUsableInvite: notUsed,
     claimInvite: notUsed,
     setInvitedUser: notUsed,
-    consumeAccountClaim: notUsed,
   };
   return newInviteWorkflow(repo, clock, random);
 };

@@ -61,7 +61,7 @@ const get = (path: string, cookie = "") =>
   app.fetch(path, { redirect: "manual", headers: { cookie } });
 
 let seq = 0;
-// 招待・引き継ぎのトークン（16 文字）と、そのハッシュ
+// 招待のトークン（16 文字）と、そのハッシュ
 const newToken = () => {
   const token = `${"ABCDEFGHJKMNPQRSTUVWXYZ"[seq++ % 23]}BCDEFGHJKMNPQRS`;
   return { token, hash: sha256(token).toString("hex") };
@@ -69,15 +69,6 @@ const newToken = () => {
 const newInvite = async () => {
   const { token, hash } = newToken();
   await sql("INSERT INTO invites (token_hash) VALUES (?)", hash).run();
-  return token;
-};
-const newClaim = async (userId: string) => {
-  const { token, hash } = newToken();
-  await sql(
-    "INSERT INTO account_claims (token_hash, user_id, expires_at) VALUES (?, ?, '2099-01-01 00:00:00')",
-    hash,
-    userId,
-  ).run();
   return token;
 };
 
@@ -243,28 +234,6 @@ describe("パスキーを作らずに 10 分過ぎた人", () => {
       await (await get(`/welcome?invite=${invite}`, cookie)).text(),
       /リンクの期限が切れました/,
     );
-  });
-
-  it("引き継ぎリンクで入り直すと, パスキーを作れるようになる", async () => {
-    const { userId, cookie } = await signUp();
-    await makeStale();
-    const token = await newClaim(userId);
-    const page = await get(`/claim?token=${token}`, cookie);
-    assert.equal(page.status, 200);
-    const redeemed = await post("/api/auth/claim/redeem", { token }, cookie);
-    assert.equal(redeemed.status, 200);
-    const options = await get(
-      "/api/auth/passkey/generate-register-options",
-      sessionCookie(redeemed),
-    );
-    assert.equal(options.status, 200);
-    assert.equal(await count("session WHERE userId = ?", userId), 1);
-  });
-
-  it("時間が経っていなければ, 引き継ぎリンクは /welcome へ送る", async () => {
-    const { userId, cookie } = await signUp();
-    const res = await get(`/claim?token=${await newClaim(userId)}`, cookie);
-    assert.equal(res.headers.get("location"), "/welcome");
   });
 });
 
