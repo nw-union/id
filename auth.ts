@@ -8,7 +8,6 @@ import { FRESH_AGE_SECONDS } from "./domain/Member/workflow/account.ts";
 import { DEFAULT_INVITE_LIMIT } from "./domain/Member/workflow/invite.ts";
 import { container } from "./server/container.ts";
 import { valueOrThrowAPIError } from "./server/http/auth-error.ts";
-import { accountClaim, CLAIM_REDEEM_PATH } from "./server/http/claim-plugin.ts";
 import { endReplacedSession } from "./server/http/session-handover.ts";
 import { absoluteImage } from "./server/oauth/picture.ts";
 import { isAllowedRedirectUri } from "./server/oauth/redirect.ts";
@@ -242,16 +241,11 @@ export default defineAuth(({ defaults }) => {
       }),
       after: createAuthMiddleware(async (ctx) => {
         // ログインし直したら、そのブラウザの古いセッションを終わらせる。認可の途中なら、この後に oauth-provider が認可を続ける
-        if (
-          ctx.path === "/passkey/verify-authentication" ||
-          ctx.path === CLAIM_REDEEM_PATH
-        )
+        if (ctx.path === "/passkey/verify-authentication")
           await endReplacedSession(ctx);
       }),
     },
     plugins: [
-      // 引き継ぎリンク（soko から写したメンバーが、元のアカウントでログインしてパスキーを作り直す）。server/http/claim-plugin.ts
-      accountClaim(),
       ...(defaults.plugins ?? []),
       // 登録後（ユーザー作成・ログインした後）に、パスキーを追加する。rpID は id のホスト名（soko のパスキーとは別）
       // パスキーがログインの唯一の手段なので、端末の本人確認（生体認証・PIN。UV）を必須にする。
