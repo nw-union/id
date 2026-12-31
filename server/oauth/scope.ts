@@ -69,6 +69,16 @@ export const FIRST_PARTY_SCOPE = FIRST_PARTY_SCOPES.join(" ");
 export const DCR_SCOPES = [...MCP_SCOPES, OFFLINE_ACCESS];
 
 /**
+ * トークンのエンドポイントで使えるクライアントの認証方式. 自社のサービスは client_secret_basic, 外部のアプリは登録（DCR）のときに選ぶ.
+ * better-auth は private_key_jwt にも対応しているが, 使うクライアントがないので使わせない（auth.ts）
+ */
+export const CLIENT_AUTH_METHODS = [
+  "none",
+  "client_secret_basic",
+  "client_secret_post",
+] as const;
+
+/**
  * 外部のアプリからの認可の要求か. 自社のサービスは OIDC でログインするので必ず openid を要求し, 外部のアプリは openid を登録できない（DCR_SCOPES）.
  * openid がなければ外部のアプリとみなす（見分けられないものは, 本人確認をする側に倒す）
  */
