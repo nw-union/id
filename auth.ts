@@ -1,7 +1,11 @@
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { match } from "@nw-union/nw-utils/lib/match";
-import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import { defineAuth } from "void/auth";
 import { FRESH_AGE_SECONDS } from "./domain/Member/workflow/account.ts";
@@ -13,6 +17,7 @@ import { absoluteImage } from "./server/oauth/picture.ts";
 import { isAllowedRedirectUri } from "./server/oauth/redirect.ts";
 import {
   accountResource,
+  CLIENT_AUTH_METHODS,
   DCR_SCOPES,
   FIRST_PARTY_SCOPES,
   isExternalAppRequest,
@@ -95,6 +100,8 @@ export default defineAuth(({ defaults }) => {
       // update-consent は本人確認なしでスコープを広げられ、delete-consent はリフレッシュトークンを残す
       "/oauth2/update-consent",
       "/oauth2/delete-consent",
+      // private_key_jwt のクライアントの鍵の差し替え。この方式は使わせない（下の hooks.before）
+      "/oauth2/client/rotate-keys",
     ],
     // パスキーの追加・削除とアカウントの削除は、この時間内にパスキーでログインし直したセッションでだけ受け付ける
     // （セッションが盗まれても、パスキーを差し替えて乗っ取られないように）。既定は 24 時間
@@ -195,6 +202,20 @@ export default defineAuth(({ defaults }) => {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // 使わせない認証方式（private_key_jwt）での外部のアプリの登録を断る。
+        // advertisedMetadata から外すだけでは、better-auth は登録を受け付ける。省略したときは better-auth の既定（client_secret_basic）になる
+        if (ctx.path === "/oauth2/register") {
+          const method: unknown = ctx.body?.token_endpoint_auth_method;
+          if (
+            typeof method === "string" &&
+            !CLIENT_AUTH_METHODS.some((m) => m === method)
+          )
+            throw new APIError("BAD_REQUEST", {
+              error: "invalid_client_metadata",
+              error_description: `unsupported token_endpoint_auth_method ${method}`,
+            });
+          return;
+        }
         // パスキーを作っていない人（登録の途中の人）には、サービスへのログイン（認可）を完了させない。
         // パスキーの作成（/welcome）へ送り、作った後にこの認可へ戻す（pages/welcome.server.ts）
         if (ctx.path === "/oauth2/authorize") {
@@ -351,7 +372,11 @@ export default defineAuth(({ defaults }) => {
         // 自社のサービスが表示に使うクレーム（profile スコープのとき）
         customIdTokenClaims: ({ user, scopes }) => profileClaims(user, scopes),
         customUserInfoClaims: ({ user, scopes }) => profileClaims(user, scopes),
-        advertisedMetadata: { scopes_supported: [...OAUTH_SCOPES] },
+        // introspection と revocation の認証方式の広告には効かない（better-auth に設定がなく、private_key_jwt が残る）
+        advertisedMetadata: {
+          scopes_supported: [...OAUTH_SCOPES],
+          token_endpoint_auth_methods_supported: [...CLIENT_AUTH_METHODS],
+        },
       }),
     ],
   };

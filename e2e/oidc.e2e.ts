@@ -8,6 +8,7 @@ import { beforeEach, describe, it } from "node:test";
 import {
   createLocalJWKSet,
   decodeJwt,
+  decodeProtectedHeader,
   exportJWK,
   generateKeyPair,
   type JSONWebKeySet,
@@ -271,7 +272,11 @@ describe("メタデータ", () => {
       response_types_supported: ["code"],
       response_modes_supported: ["query"],
       grant_types_supported: ["authorization_code", "refresh_token"],
-      token_endpoint_auth_methods_supported: ["none", ...confidential],
+      token_endpoint_auth_methods_supported: [
+        "none",
+        "client_secret_basic",
+        "client_secret_post",
+      ],
       token_endpoint_auth_signing_alg_values_supported: signingAlgs,
       introspection_endpoint_auth_methods_supported: confidential,
       introspection_endpoint_auth_signing_alg_values_supported: signingAlgs,
@@ -327,6 +332,37 @@ describe("メタデータ", () => {
     ]);
     assert.equal(keys[0]?.alg, "EdDSA");
     assert.equal(keys[0]?.crv, "Ed25519");
+  });
+});
+
+describe("署名の鍵のローテーション", () => {
+  const kids = async () =>
+    (await jsonOf<JSONWebKeySet>(await get("/api/auth/jwks"))).keys.map(
+      (k) => k.kid,
+    );
+  const kidOf = (token: string) => decodeProtectedHeader(token).kid;
+  const expire = (kid: string | undefined, days: number) =>
+    sql(
+      "UPDATE jwks SET expiresAt = ? WHERE id = ?",
+      Date.now() - days * DAY * 1000,
+      kid,
+    ).run();
+
+  it("30 日で新しい鍵に替わり, 古い公開鍵は 7 日だけ JWKS に残る", async () => {
+    const { cookie } = await member();
+    const old = kidOf((await loginSoko(cookie)).id_token);
+    const row = await sql(
+      "SELECT expiresAt - createdAt AS ttl FROM jwks",
+    ).first<{ ttl: number }>();
+    assert.ok(Math.abs((row?.ttl ?? 0) - 30 * DAY * 1000) <= 1000);
+
+    await expire(old, 6.9);
+    const next = kidOf((await loginSoko(cookie)).id_token);
+    assert.notEqual(next, old);
+    assert.deepEqual((await kids()).sort(), [old, next].sort());
+
+    await expire(old, 7.1);
+    assert.deepEqual(await kids(), [next]);
   });
 });
 
@@ -680,6 +716,24 @@ describe("外部のアプリの登録（DCR）", () => {
   });
 });
 
+describe("private_key_jwt", () => {
+  it("この方式では登録できない. 鍵を差し替える API も閉じている", async () => {
+    const { publicKey } = await generateKeyPair("ES256");
+    const jwk = { ...(await exportJWK(publicKey)), alg: "ES256", kid: "k" };
+    await assertOAuthError(
+      await register({
+        token_endpoint_auth_method: "private_key_jwt",
+        jwks: { keys: [jwk] },
+      }),
+      400,
+      "invalid_client_metadata",
+    );
+    assert.equal(await count("oauthClient WHERE clientId <> 'soko'"), 0);
+    const rotate = await post("/api/auth/oauth2/client/rotate-keys", {});
+    assert.equal(rotate.status, 404);
+  });
+});
+
 describe("外部のアプリのトークン", () => {
   it("MCP のアクセストークンは JWT で, joined_at を含む. ID トークンは出さない", async () => {
     const { userId, cookie } = await member();
@@ -924,6 +978,12 @@ describe("レート制限", () => {
       10,
       () => post("/api/auth/passkey/verify-authentication", {}),
     ],
+    // ここから下は auth.ts で指定していない, better-auth の既定値
+    ["/oauth2/authorize", 30, () => get("/api/auth/oauth2/authorize")],
+    ["/oauth2/revoke", 30, () => form("revoke", {})],
+    ["/oauth2/userinfo", 60, () => get("/api/auth/oauth2/userinfo")],
+    ["/oauth2/introspect", 100, () => form("introspect", {})],
+    ["/get-session（ほかのすべて）", 100, () => get("/api/auth/get-session")],
   ];
   for (const [path, max, request] of limits)
     it(`${path} は続けて ${max} 回まで`, async () => {
