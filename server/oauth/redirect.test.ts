@@ -8,6 +8,10 @@ describe("isAllowedRedirectUri", () => {
     "https://chatgpt.com/connector_platform_oauth_redirect",
     // Muse は URL の完全一致
     "https://agent.meta.ai/api/hatch/oauth/callback",
+    // Gemini は末尾の ID だけが変わる
+    "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-52daa21ec0e98956d5f21956",
+    "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-123-workflowz_nw-union_net",
+    "https://oauth-redirect.googleusercontent.com/a/user_bound_custom-mcp-123-workflowz.nw-union.net",
     "http://localhost:33418/callback",
     "http://127.0.0.1:6274/oauth/callback",
     "http://[::1]:8080/cb",
@@ -29,6 +33,20 @@ describe("isAllowedRedirectUri", () => {
     "https://AGENT.meta.ai/api/hatch/oauth/callback",
     "http://agent.meta.ai/api/hatch/oauth/callback",
     "https://evil.meta.ai/api/hatch/oauth/callback",
+    // Gemini の形と違うもの（同じホストのほかの連携・ID なし・下の階層・クエリ・似たホスト・sandbox）
+    "https://oauth-redirect.googleusercontent.com/",
+    "https://oauth-redirect.googleusercontent.com/r/other-project",
+    "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-",
+    "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-123/evil",
+    "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-123/../other-project",
+    "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-123?x=1",
+    "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-123#frag",
+    "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-123\\n",
+    "https://oauth-redirect.googleusercontent.com:8443/r/user_bound_custom-mcp-123",
+    "http://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-123",
+    "https://evil.googleusercontent.com/r/user_bound_custom-mcp-123",
+    "https://oauth-redirect.googleusercontent.com.evil.example.com/r/user_bound_custom-mcp-123",
+    "https://oauth-redirect-sandbox.googleusercontent.com/r/user_bound_custom-mcp-123",
     // 自分のドメインや任意の HTTPS も通さない
     "https://soko.nw-union.net/callback",
     "https://example.com/callback",

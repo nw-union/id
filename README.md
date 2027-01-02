@@ -99,7 +99,7 @@ id のアカウントのことは、すべて id のトップ（`/`）の**ア�
 
 - グラントは `authorization_code` と `refresh_token` だけ（`client_credentials` は使わない）
 - 外部のアプリは `account` スコープを要求できない。DCR で許すスコープに入れず、リソースも登録のときに結び付けたクライアントにしか出さない（`enforcePerClientResources`）ので、二重に締め出される
-- リダイレクト先は、登録どおりであることに加えて許可リストで絞る（`server/oauth/redirect.ts`）: 自社のサービスの origin（DB に登録した自社のクライアントの戻り先から作る）、`claude.ai`・`claude.com`・`chatgpt.com`・`chat.openai.com`、Muse の固定の URL、HTTP のループバック。認証情報やフラグメントの付いた URL は拒否する
+- リダイレクト先は、登録どおりであることに加えて許可リストで絞る（`server/oauth/redirect.ts`）: 自社のサービスの origin（DB に登録した自社のクライアントの戻り先から作る）、`claude.ai`・`claude.com`・`chatgpt.com`・`chat.openai.com`、Muse の固定の URL、Gemini のカスタムアプリの URL（`oauth-redirect.googleusercontent.com` の `user_bound_custom-mcp-…` だけ）、HTTP のループバック。認証情報やフラグメントの付いた URL は拒否する
 
 ### ログイン（自社のサービス）
 

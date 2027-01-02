@@ -1,6 +1,6 @@
 // OAuth のリダイレクト先の許可リスト。auth.ts（Void の CLI から Node で読まれる）からも使う。
 // better-auth は「クライアントの登録どおりか」を確かめる。ここではさらに、送り先を
-// 自社のサービス（soko など。環境変数の origin）、外部のアプリ（Claude・ChatGPT のホスト、Muse のコールバックの URL）と、
+// 自社のサービス（soko など。環境変数の origin）、外部のアプリ（Claude・ChatGPT のホスト、Muse・Gemini のコールバックの URL）と、
 // 手元のアプリ（ループバック）に限る。誰でもクライアントを登録できる（DCR）ので、知らないサイトに認可コードを渡さないため
 
 /** HTTPS で許可するホスト（完全一致）。クライアントのコールバックの URL が変わったらここを直す */
@@ -20,12 +20,22 @@ export const ALLOWED_REDIRECT_URIS: readonly string[] = [
   "https://agent.meta.ai/api/hatch/oauth/callback",
 ];
 
+/**
+ * Gemini（アプリの「カスタムアプリ」）のコールバックの URL.
+ * 末尾の ID はユーザーとつなぐサーバーごとに変わるので完全一致にはできない. ホストは Google のほかの連携も使う中継なので丸ごとは許さず,
+ * カスタム MCP を表す `user_bound_custom-mcp-` で始まる 1 階層だけを, URL 全体の形で許可する.
+ * Gemini は sandbox・test のホストも一緒に登録するが, 使うのは本番のホストだけなので許可しない.
+ * https://developers.google.com/connected-apps/mcp/oauth
+ */
+const GEMINI_REDIRECT_URI =
+  /^https:\/\/oauth-redirect\.googleusercontent\.com\/[ra]\/user_bound_custom-mcp-[A-Za-z0-9_.-]+$/;
+
 /** ネイティブアプリ（Claude Code・MCP Inspector など）のループバック */
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /**
  * リダイレクト先として許可するか.
- * 自社のサービスの origin（firstPartyOrigins）, HTTPS の許可したホスト（ポートなし）か許可した URL（完全一致）, HTTP のループバックだけ.
+ * 自社のサービスの origin（firstPartyOrigins）, HTTPS の許可したホスト（ポートなし）か許可した URL（完全一致。Gemini だけは形の一致）, HTTP のループバックだけ.
  * 認証情報やフラグメントの付いた URL は拒否する.
  * ここを通っても, better-auth がクライアントに登録された redirect_uris との一致も確かめる（auth.ts の validateRedirectUri）
  */
@@ -42,6 +52,7 @@ export const isAllowedRedirectUri = (
   if (url.username !== "" || url.password !== "" || url.hash !== "")
     return false;
   if (ALLOWED_REDIRECT_URIS.includes(uri)) return true;
+  if (GEMINI_REDIRECT_URI.test(uri)) return true;
   if (firstPartyOrigins.includes(url.origin)) return true;
   if (url.protocol === "https:")
     return url.port === "" && ALLOWED_REDIRECT_HOSTS.includes(url.hostname);
