@@ -714,6 +714,41 @@ describe("外部のアプリの登録（DCR）", () => {
     assert.equal(url.origin, app.url.origin);
     assert.equal(url.searchParams.get("error"), "invalid_redirect");
   });
+
+  it("Gemini は sandbox・test の戻り先もまとめて登録するが, 返すのは本番のホストだけ", async () => {
+    const redirect_uris = ["", "-sandbox", "-test"].flatMap((env) =>
+      ["r", "a"].map(
+        (path) =>
+          `https://oauth-redirect${env}.googleusercontent.com/${path}/user_bound_custom-mcp-123-workflowz`,
+      ),
+    );
+    const res = await register({
+      client_name: "Gemini",
+      application_type: "web",
+      token_endpoint_auth_method: "client_secret_basic",
+      grant_types: ["authorization_code", "refresh_token"],
+      redirect_uris,
+    });
+    assert.equal(res.status, 201);
+    const { client_id } = await jsonOf<{ client_id: string }>(res);
+    const { cookie } = await member();
+    const authorize = (redirect_uri: string) =>
+      location(
+        {
+          client_id,
+          redirect_uri,
+          scope: "workflowz:read offline_access",
+          resource: WORKFLOWZ_MCP,
+        },
+        cookie,
+      );
+    for (const uri of redirect_uris) {
+      const url = await authorize(uri);
+      if (uri.startsWith("https://oauth-redirect.googleusercontent.com/"))
+        assert.equal(url.pathname, "/oauth/consent");
+      else assert.equal(url.searchParams.get("error"), "invalid_redirect");
+    }
+  });
 });
 
 describe("private_key_jwt", () => {
